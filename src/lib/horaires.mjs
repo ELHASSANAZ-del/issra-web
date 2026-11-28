@@ -1,5 +1,5 @@
 // Port JS fidele de PrayerTimes.compute (app Android ISSRA, commit c4a5550, sha256 du fichier dans tests/horaires-app-20villes.json).
-// Meme algorithme PrayTimes simplifie : memes resultats que l app (ecart <= 1 min teste sur 20 villes). Aucune dependance.
+// Meme algorithme PrayTimes simplifie : memes resultats que l app (ecart 0 min teste sur 20 villes, 6720 valeurs). Aucune dependance.
 export const METHODES = {
   MWL: { fajr: 18, isha: 17, ishaMin: null },
   ISNA: { fajr: 15, isha: 15, ishaMin: null },
@@ -27,7 +27,7 @@ function sunPosition(jd) {
   const ra = mod(deg(Math.atan2(cosd(e) * sind(l), cosd(l))), 360) / 15;
   return { decl, eqt: (q / 15 - ra) * 60 };
 }
-function minutes(h) { // arrondi a la minute comme l app (floor(x*60+0.5)), en minutes depuis minuit
+export function minutes(h) { // arrondi a la minute comme l app (floor(x*60+0.5)), en minutes depuis minuit
   let t = Math.floor(mod(h, 24) * 60 + 0.5); if (t >= 1440) t -= 1440; return t;
 }
 export const hhmm = t => String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0');

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { calculer, hhmm } from '../src/lib/horaires.mjs';
+import { calculer, hhmm, minutes } from '../src/lib/horaires.mjs';
 const fx = JSON.parse(readFileSync(new URL('./horaires-app-20villes.json', import.meta.url)));
 const toMin = s => { const [h, m] = s.split(':').map(Number); return h * 60 + m; };
 const CLES = { fajr: 'fajr', lever: 'lever', dhuhr: 'dhuhr', asr: 'asr_h', maghrib: 'maghrib', isha: 'isha' };
@@ -25,4 +25,11 @@ test('horaires web = app Android : ecart 0 min (6720 valeurs ; la tolerance de 1
   }
   assert.equal(n, 6720);
   assert.deepEqual(rates.slice(0, 10), []);
+});
+test('arrondi a la minute : repli a minuit (23.9999 h -> 00:00, jamais 24:00)', () => {
+  assert.equal(minutes(23.9999), 0);
+  assert.equal(minutes(24), 0);
+  assert.equal(minutes(-0.001), 0);
+  assert.equal(hhmm(minutes(23.9999)), '00:00');
+  assert.equal(minutes(12.5), 750);
 });
