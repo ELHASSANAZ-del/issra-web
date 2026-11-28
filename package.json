@@ -6,7 +6,8 @@
   "scripts": {
     "donnees": "node scripts/donnees.mjs",
     "build": "node scripts/donnees.mjs && astro build && node scripts/apres-build.mjs",
-    "test": "node --test tests/*.test.mjs"
+    "test": "node --test tests/*.test.mjs",
+    "test:complet": "node scripts/test-complet.mjs"
   },
   "engines": {
     "node": ">=22"
