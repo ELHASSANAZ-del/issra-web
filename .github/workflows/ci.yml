@@ -19,6 +19,8 @@ jobs:
         with: { node-version: "24", cache: npm }
       - run: npm ci
       - run: npx playwright install --with-deps chromium
+      - name: Date de construction reproductible (ANNEE_REF)
+        run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
       - run: npm run build
       - name: Tests (serveur local sur la construction, en-tetes de production du site IHY)
         run: |

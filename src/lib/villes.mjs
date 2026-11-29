@@ -10,6 +10,12 @@ export const SEG_H = { fr: "horaires-priere", ar: "mawaqit-al-salat", en: "praye
 // Tableau annuel (1er de chaque mois) : annee civile de la construction, l annee suivante des le 1er novembre.
 // Date de construction = SOURCE_DATE_EPOCH si fournie (constructions reproductibles), sinon l horloge.
 // Reconstruction annuelle obligatoire avant le 1er janvier (registre : REPRISE issra-web, echeance 01/11 de chaque annee).
+// Les tableaux statiques dependent des regles de fuseau embarquees dans Node (tzdata) : Node 22.16 (2025b)
+// decale Casablanca d une heure ; 2026e (Node 24.22.3) est valide contre l app et IslamicFinder.
+export const TZDATA_MIN = "2026e";
+if (!(process.versions.tz >= TZDATA_MIN)) throw new Error(`tzdata ${process.versions.tz} < ${TZDATA_MIN} : construire avec Node >= 24.22`);
+if (process.env.CI && !process.env.SOURCE_DATE_EPOCH) throw new Error("CI : SOURCE_DATE_EPOCH obligatoire (ANNEE_REF reproductible)");
+export const SOURCE_DATE = process.env.SOURCE_DATE_EPOCH ? "SOURCE_DATE_EPOCH" : "horloge";
 const BUILD = process.env.SOURCE_DATE_EPOCH ? new Date(+process.env.SOURCE_DATE_EPOCH * 1000) : new Date();
 export const ANNEE_REF = BUILD.getUTCFullYear() + (BUILD.getUTCMonth() >= 10 ? 1 : 0);
 

@@ -10,7 +10,7 @@
     "test:complet": "node scripts/test-complet.mjs"
   },
   "engines": {
-    "node": ">=22"
+    "node": ">=24"
   },
   "dependencies": {
     "astro": "7.4.13"

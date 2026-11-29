@@ -102,3 +102,13 @@ test("navigateur : sans JavaScript pas de « --:-- », note visible ; FR sans «
     assert.deepEqual(petits, [], "cibles tactiles");
   } finally { await b.close(); }
 });
+
+test("titres : courts (>= 97 % <= 60 caracteres, aucun > 95), sans liste des prieres", () => {
+  for (const l of LANGUES_H) {
+    const t = liste.filter((v) => publiee(v, l)).map((v) => lire(urlVille(v, l)).match(/<title>([^<]*)<\/title>/)[1]);
+    const longs = t.filter((x) => [...x].length > 60).length;
+    assert.ok(longs / t.length <= 0.03, `${l} : ${longs}/${t.length} titres > 60`);
+    assert.ok(t.every((x) => [...x].length <= 95), `${l} : titre > 95`);
+    assert.ok(t.every((x) => !/Fajr|Dhuhr|Maghrib|الفجر/.test(x)), `${l} : liste des prieres dans le titre`);
+  }
+});

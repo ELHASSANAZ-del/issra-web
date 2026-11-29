@@ -62,7 +62,7 @@ const ld = [
 
   <section class="bloc" aria-labelledby="t-an">
     <h2 id="t-an">{t.annuel(ANNEE_REF)}</h2>
-    <p class="note">{t.annuelNote}</p>
+    <p class="note avec-js">{t.annuelNote}</p>
     {annuel.some((r) => PRIERES.some((k) => r[k] === "—")) && <p class="note">{t.polaireMois}</p>}
     <div class="defile" role="region" tabindex="0" aria-labelledby="t-an"><table class="tab" aria-labelledby="t-an"><thead><tr><th scope="col">{t.mois}</th>{PRIERES.map((k) => <th scope="col">{t.prieres[k]}</th>)}</tr></thead>
     <tbody>{annuel.map((r) => <tr><th scope="row">{moisNom.format(new Date(Date.UTC(ANNEE_REF, r.mois - 1, 1)))}</th>{PRIERES.map((k) => <td>{r[k]}</td>)}</tr>)}</tbody></table></div>
@@ -79,7 +79,7 @@ const ld = [
 
   {voisines.length > 0 && <section class="bloc" aria-labelledby="t-proches">
     <h2 id="t-proches">{t.proches}</h2>
-    <ul class="liens">{voisines.map((w) => <li><a href={urlVille(w, lang)}>{w.noms[lang]} <small>{t.km(Math.max(1, Math.round(distanceKm(v.lat, v.lon, w.lat, w.lon))))}</small></a></li>)}</ul>
+    <ul class="liens">{voisines.map((w) => <li><a href={urlVille(w, lang)}>{w.noms[lang]}</a></li>)}</ul>
     <p class="tout"><a href={urlPays(v.pays, lang)}>{t.toutesVilles(pays)}</a></p>
   </section>}
   <script>import "../scripts/horaires-page.mjs";</script>

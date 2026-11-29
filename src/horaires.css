@@ -53,7 +53,7 @@
 .tout a,.pied p a{display:inline-flex;align-items:center;min-height:44px}
 /* Sans JavaScript (ou fuseau inconnu du navigateur) : pas de « --:-- » vides, une note ; le tableau annuel reste. */
 .js .sans-js{display:none}
-html:not(.js) .jour>:not(.sans-js),html:not(.js) .mois{display:none}
+html:not(.js) .jour>:not(.sans-js),html:not(.js) .mois,html:not(.js) .avec-js{display:none}
 html:not(.js) .sans-js{margin:0;padding:16px 20px}
 /* Prochaine priere : barre de debut de ligne en plus de la couleur (jamais la couleur seule). */
 .prieres li[data-prochaine]{box-shadow:inset 4px 0 0 var(--or-b)}

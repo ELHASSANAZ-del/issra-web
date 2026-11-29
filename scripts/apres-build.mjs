@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "
 import { join, relative } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { villes, publiee, paysPublie } from "../src/lib/villes.mjs";
+import { villes, publiee, paysPublie, ANNEE_REF, SOURCE_DATE, TZDATA_MIN } from "../src/lib/villes.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
 const DIST = join(RACINE, "dist");
@@ -70,7 +70,7 @@ const { liste: lv, pays: lp } = villes(), nb = (l) => 1 + lp.filter((p) => paysP
 const attendu = 2 * 115 + nb("fr") + nb("ar") + nb("en");
 if (pages.length !== attendu) erreurs.push(`nombre de pages ${pages.length}, attendu ${attendu}`);
 if (erreurs.length) { console.error(erreurs.slice(0, 40).join("\n")); console.error(`ECHEC : ${erreurs.length} defaut(s)`); process.exit(1); }
-console.log(`check ok : ${pages.length} pages, ${fichiers.length + tranches.length + 1} fichiers, liens et hreflang coherents`);
+console.log(`check ok : ${pages.length} pages, ${fichiers.length + tranches.length + 1} fichiers, liens et hreflang coherents ; ANNEE_REF ${ANNEE_REF} (${SOURCE_DATE}), tzdata ${process.versions.tz} >= ${TZDATA_MIN}`);
 
 if (process.argv.includes("--archive")) {
   if (apercu) { console.error("REFUS : construction d apercu (traductions non autorisees) : pas d archive publiable"); process.exit(1); }
