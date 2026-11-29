@@ -66,7 +66,7 @@ const ld = [
     <p class="note avec-js">{t.annuelNote}</p>
     {annuel.some((r) => PRIERES.some((k) => r[k] === "—")) && <p class="note">{t.polaireMois}</p>}
     <div class="defile" role="region" tabindex="0" aria-labelledby="t-an"><table class="tab" aria-labelledby="t-an"><thead><tr><th scope="col">{t.mois}</th>{PRIERES.map((k) => <th scope="col">{t.prieres[k]}</th>)}</tr></thead>
-    <tbody>{annuel.map((r) => <tr><th scope="row"><span class="ml">{moisNom.format(new Date(Date.UTC(ANNEE_REF, r.mois - 1, 1)))}</span><span class="mc" aria-hidden="true">{moisCourt.format(new Date(Date.UTC(ANNEE_REF, r.mois - 1, 1)))}</span></th>{PRIERES.map((k) => <td>{r[k]}</td>)}</tr>)}</tbody></table></div>
+    <tbody>{annuel.map((r) => <tr><th scope="row" data-c={moisCourt.format(new Date(Date.UTC(ANNEE_REF, r.mois - 1, 1)))}><span class="ml">{moisNom.format(new Date(Date.UTC(ANNEE_REF, r.mois - 1, 1)))}</span></th>{PRIERES.map((k) => <td>{r[k]}</td>)}</tr>)}</tbody></table></div>
   </section>
 
   <section class="bloc" aria-labelledby="t-infos">

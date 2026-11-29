@@ -31,11 +31,16 @@ test("390 et 360 px : tableau du mois sans colonne hors champ", { timeout: 90000
         const m = await page.evaluate(() => {
           const px = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent || e.getClientRects().length).map((e) => parseFloat(getComputedStyle(e).fontSize));
           const vis = (sel) => [...document.querySelectorAll(sel)].map((e) => getComputedStyle(e).display !== "none");
-          return { td: px(".tab td"), thead: px(".tab thead th"), sem: px("#mois-corps .sem"), moisAn: px(".an .mc"), lever: vis(".tab thead th:nth-child(3)") };
+          return { td: px(".tab td"), thead: px(".tab thead th"), sem: px("#mois-corps .sem"), moisAn: [...document.querySelectorAll(".an tbody th")].map((e) => parseFloat(getComputedStyle(e, "::before").fontSize)), moisCourt: [...document.querySelectorAll(".an tbody th")].map((e) => getComputedStyle(e, "::before").content), lever: vis(".tab thead th:nth-child(3)") };
         });
         assert.ok(m.td.length && Math.min(...m.td) >= 14, `${l} ${largeur} px : heures ${Math.min(...m.td)} px`);
         assert.ok(Math.min(...m.thead, ...m.sem, ...m.moisAn) >= 12, `${l} ${largeur} px : en-tetes/jours/mois < 12 px`);
         assert.deepEqual(m.lever, [largeur >= 400, largeur >= 400], `${l} ${largeur} px : colonne Lever`);
+        // Mois abrege affiche en contenu genere ; le lecteur d ecran lit le nom complet seul, et l abrege n est pas dans le texte de la page.
+        assert.ok(m.moisCourt.length === 12 && m.moisCourt.every((c) => c !== "none" && c !== "normal" && c.length > 2), `${l} ${largeur} px : mois abreges ${m.moisCourt[0]}`);
+        const nom = await page.locator(".an tbody th").first().ariaSnapshot();
+        assert.doesNotMatch(nom, /\./, `${l} ${largeur} px : nom accessible du mois ${nom}`);
+        assert.equal(await page.locator(".an tbody th .mc").count(), 0, "aucun mois abrege dans le texte HTML");
         // Jour de semaine empile au-dessus du numero : chaque date sur deux lignes regulieres, heures sur une ligne.
         const h = await page.locator("#mois-corps tr").first().evaluate((tr) => [...tr.children].filter((c) => getComputedStyle(c).display !== "none").map((c) => c.getBoundingClientRect().height));
         assert.ok(h.every((x) => x === h[0]), `${l} ${largeur} px : hauteurs de cellules ${h}`);

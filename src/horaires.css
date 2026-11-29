@@ -65,8 +65,8 @@ html:not(.js) .sans-js{margin:0;padding:16px 20px}
 .tab tr[aria-current] th{background:color-mix(in srgb,var(--or-h) 22%,var(--carte))}
 /* Grand ecran : nom au-dessus de l heure, « Lever du soleil » sur une ligne. */
 @media (min-width:720px){.prieres li{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}.prieres li span{white-space:nowrap;font-size:.95rem}}
-.an .mc{display:none}
+/* Mois abrege du tableau annuel (telephone) : contenu genere, muet pour le lecteur d ecran (texte alternatif vide), absent du texte de la page (similarite). */
 /* Telephone (jury W1c 29/11) : corps 14 px, en-tetes, jours et mois 12 px et plus, marges 5 px, 0 defilement.
    Sous 400 px, la colonne « Lever du soleil » du mois et de l annee est retiree (elle reste dans la carte du jour). */
-@media (max-width:480px){.bloc{padding-inline:12px}.mois,.an{padding-inline:8px}.tab{font-size:.875rem}.tab th,.tab td{padding:7px 5px}.tab thead th{white-space:normal;vertical-align:bottom;line-height:1.2;font-size:.75rem}.tab tbody th{line-height:1.2}.tab tbody th .sem{display:block;font-size:.75rem;font-weight:400;color:var(--texte-2)}.an .tab tbody th{font-size:.8125rem}.an .ml{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.an .mc{display:inline}.tab tbody th,.tab thead th:first-child{position:static}}
+@media (max-width:480px){.bloc{padding-inline:12px}.mois,.an{padding-inline:8px}.tab{font-size:.875rem}.tab th,.tab td{padding:7px 5px}.tab thead th{white-space:normal;vertical-align:bottom;line-height:1.2;font-size:.75rem}.tab tbody th{line-height:1.2}.tab tbody th .sem{display:block;font-size:.75rem;font-weight:400;color:var(--texte-2)}.an .tab tbody th{font-size:.8125rem}.an .ml{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.an .tab tbody th::before{content:attr(data-c);content:attr(data-c) / ""}.tab tbody th,.tab thead th:first-child{position:static}}
 @media (max-width:399.98px){.tab th:nth-child(3),.tab td:nth-child(3){display:none}}
