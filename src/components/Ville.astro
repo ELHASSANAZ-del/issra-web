@@ -16,7 +16,7 @@ const moisNom = new Intl.DateTimeFormat(t.locale, { month: "long", timeZone: "UT
 const sous = [region && region !== nom ? region : null, pays].filter(Boolean).join(lang === "ar" ? "، " : ", ");
 const deg4 = (x) => Math.abs(x).toLocaleString(t.locale, { maximumFractionDigits: 4, useGrouping: false });
 const coords = `${deg4(v.lat)}° ${t.cardinaux[v.lat >= 0 ? "N" : "S"]}${lang === "ar" ? "، " : ", "}${deg4(v.lon)}° ${t.cardinaux[v.lon >= 0 ? "E" : "W"]}`;
-const L = { locale: t.locale, dans: t.dans, prieres: t.prieres };
+const L = { locale: t.locale, dans: t.dans, demain: t.demain, prieres: t.prieres };
 const ld = [
   { "@context": "https://schema.org", "@type": "BreadcrumbList", itemListElement: [
     { "@type": "ListItem", position: 1, name: t.horaires, item: new URL(urlRacine(lang), Astro.site).href },
@@ -60,7 +60,7 @@ const ld = [
     <div class="defile" role="region" tabindex="0" aria-labelledby="t-mois"><table class="tab" aria-labelledby="t-mois"><thead><tr><th scope="col">{t.date}</th>{PRIERES.map((k) => <th scope="col">{t.prieres[k]}</th>)}</tr></thead><tbody id="mois-corps"></tbody></table></div>
   </section>
 
-  <section class="bloc" aria-labelledby="t-an">
+  <section class="bloc an" aria-labelledby="t-an">
     <h2 id="t-an">{t.annuel(ANNEE_REF)}</h2>
     <p class="note avec-js">{t.annuelNote}</p>
     {annuel.some((r) => PRIERES.some((k) => r[k] === "—")) && <p class="note">{t.polaireMois}</p>}

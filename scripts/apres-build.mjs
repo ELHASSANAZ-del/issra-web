@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "
 import { join, relative } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { villes, publiee, paysPublie, ANNEE_REF, SOURCE_DATE, TZDATA_MIN } from "../src/lib/villes.mjs";
+import { villes, publiee, paysPublie, ANNEE_REF, SOURCE_DATE, TZDATA_MIN, PALIER_NOM } from "../src/lib/villes.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
 const DIST = join(RACINE, "dist");
@@ -69,11 +69,15 @@ writeFileSync(join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>
 const { liste: lv, pays: lp } = villes(), nb = (l) => 1 + lp.filter((p) => paysPublie(p, l)).length + lv.filter((v) => publiee(v, l)).length;
 const attendu = 2 * 115 + nb("fr") + nb("ar") + nb("en");
 if (pages.length !== attendu) erreurs.push(`nombre de pages ${pages.length}, attendu ${attendu}`);
+// Quota Firebase Spark (D20261129071825635) : un palier publie reste sous 10 000 pages.
+if (PALIER_NOM !== "tout" && pages.length > 10000) erreurs.push(`palier ${PALIER_NOM} : ${pages.length} pages > 10 000`);
 if (erreurs.length) { console.error(erreurs.slice(0, 40).join("\n")); console.error(`ECHEC : ${erreurs.length} defaut(s)`); process.exit(1); }
-console.log(`check ok : ${pages.length} pages, ${fichiers.length + tranches.length + 1} fichiers, liens et hreflang coherents ; ANNEE_REF ${ANNEE_REF} (${SOURCE_DATE}), tzdata ${process.versions.tz} >= ${TZDATA_MIN}`);
+writeFileSync(join(DIST, "palier.txt"), PALIER_NOM + "\n"); // hors /issra : jamais archive, lu par les tests
+console.log(`check ok (palier ${PALIER_NOM}) : ${pages.length} pages, ${fichiers.length + tranches.length + 1} fichiers, liens et hreflang coherents ; ANNEE_REF ${ANNEE_REF} (${SOURCE_DATE}), tzdata ${process.versions.tz} >= ${TZDATA_MIN}`);
 
 if (process.argv.includes("--archive")) {
   if (apercu) { console.error("REFUS : construction d apercu (traductions non autorisees) : pas d archive publiable"); process.exit(1); }
+  if (PALIER_NOM === "tout") { console.error("REFUS : construction complete (ISSRA_PALIER=tout) : seule une construction de palier est publiable"); process.exit(1); }
   const version = process.argv[process.argv.indexOf("--archive") + 1];
   const sortie = join(RACINE, `issra-web-${version}.tar.gz`);
   // Archive deterministe : ordre trie, dates et proprietaires fixes.

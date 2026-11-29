@@ -9,7 +9,7 @@ permissions:
 jobs:
   construire:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     permissions:
       contents: write
     steps:
@@ -21,12 +21,17 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - name: Date de construction reproductible (ANNEE_REF)
         run: echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct)" >> "$GITHUB_ENV"
-      - run: npm run build
+      - name: Construction complete (toutes les villes) pour les tests
+        run: ISSRA_PALIER=tout npm run build
       - name: Tests (serveur local sur la construction, en-tetes de production du site IHY)
         run: |
           node outils/serveur.mjs 4391 > /dev/null 2>&1 &
+          echo $! > /tmp/srv.pid
           sleep 1
-          npm test
+          ISSRA_PALIER=tout npm test
+          kill "$(cat /tmp/srv.pid)"
+      - name: Construction du palier publie (meme code, sous-ensemble de pays ; liens, hreflang, <= 10 000 pages)
+        run: npm run build
       - name: Archive publiable (etiquette uniquement)
         if: startsWith(github.ref, 'refs/tags/v')
         run: git merge-base --is-ancestor "$GITHUB_SHA" origin/main && node scripts/apres-build.mjs --archive "${GITHUB_REF_NAME}"

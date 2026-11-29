@@ -18,9 +18,9 @@
 .prieres li time{font-weight:700;font-size:1.15rem;font-variant-numeric:tabular-nums}
 .prieres li[data-p=lever]{color:var(--texte-2)}
 .prieres li[data-prochaine]{background:color-mix(in srgb,var(--or-h) 22%,var(--carte));border-color:var(--or-b);font-weight:700}
-.reglages{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));padding:14px 20px 20px;border-top:1px solid var(--trait)}
-.reglages label{display:grid;gap:6px;font-size:.9rem;color:var(--texte-2)}
-.reglages select{min-height:48px;padding:0 12px;font:inherit;font-size:1rem;color:var(--texte);background:var(--fond);border:1px solid var(--trait);border-radius:12px}
+.reglages{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));padding:14px 20px 20px;border-top:1px solid var(--trait)}
+.reglages label{display:grid;gap:6px;min-width:0;font-size:.9rem;color:var(--texte-2)}
+.reglages select{width:100%;min-width:0;text-overflow:ellipsis;min-height:48px;padding:0 12px;font:inherit;font-size:1rem;color:var(--texte);background:var(--fond);border:1px solid var(--trait);border-radius:12px}
 .bloc{margin-top:20px;padding:18px 20px;background:var(--carte);border:1px solid var(--trait);border-radius:var(--r);box-shadow:var(--ombre)}
 .bloc h2{margin:0 0 10px;font-size:1.15rem}
 .note{margin:0 0 10px;color:var(--texte-2);font-size:.9rem}
@@ -65,3 +65,5 @@ html:not(.js) .sans-js{margin:0;padding:16px 20px}
 .tab tr[aria-current] th{background:color-mix(in srgb,var(--or-h) 22%,var(--carte))}
 /* Grand ecran : nom au-dessus de l heure, « Lever du soleil » sur une ligne. */
 @media (min-width:720px){.prieres li{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}.prieres li span{white-space:nowrap;font-size:.95rem}}
+/* Telephone : les 7 colonnes tiennent a 360-390 px sans defilement (en-tetes sur deux lignes, marges serrees). */
+@media (max-width:480px){.bloc{padding-inline:12px}.mois,.an{padding-inline:8px}.tab{font-size:.8125rem}.tab th,.tab td{padding:7px 3px}.tab thead th{white-space:normal;vertical-align:bottom;line-height:1.2;font-size:.72rem}.tab tbody th{line-height:1.2}.tab tbody th .sem{display:block;font-size:.72rem;font-weight:400;color:var(--texte-2)}.an .tab tbody th{font-size:.72rem}}

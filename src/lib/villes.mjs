@@ -41,8 +41,15 @@ export const asrPays = (cc) => (HANAFI.has(cc) ? "HANAFI" : "STANDARD");
 
 export const slug = (s) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[æ]/g, "ae").replace(/[øØ]/g, "o").replace(/[łŁ]/g, "l").replace(/[đĐ]/g, "d").replace(/ı/g, "i").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-const NOMS_PAYS = Object.fromEntries(LANGUES_H.map((l) => [l, new Intl.DisplayNames([l], { type: "region" })]));
-export const nomPays = (cc, l) => TERRITOIRES[cc]?.noms?.[l] ?? NOMS_PAYS[l].of(cc);
+// Noms de pays figes (data/pays-noms.json, scripts/pays-noms.mjs) : les URL ne dependent pas de la version d ICU de Node.
+let NOMS_PAYS;
+export const nomPays = (cc, l) => {
+  if (TERRITOIRES[cc]?.noms?.[l]) return TERRITOIRES[cc].noms[l];
+  NOMS_PAYS ??= JSON.parse(readFileSync(join(process.cwd(), "data", "pays-noms.json"), "utf8")).noms;
+  const n = NOMS_PAYS[cc]?.[l];
+  if (!n) throw new Error(`pays ${cc} absent de data/pays-noms.json : node scripts/pays-noms.mjs`);
+  return n;
+};
 const nettoyerRegion = (s) => s?.replace(/^(Région|Region|Province de|Province of|Wilaya de|Préfecture de|Gouvernorat de)\s+/i, "").replace(/\s+(Region|Province|Governorate|Prefecture|Wilaya)$/i, "") ?? null;
 
 // Qibla : azimut du grand cercle vers la Kaaba (21.4225 N, 39.8262 E), et distance (km).
@@ -170,8 +177,15 @@ export function villes() {
   return cache;
 }
 
+// Publication par paliers (D20261129071825635 : quota Firebase Spark, <= 10 000 pages par palier, palier suivant
+// seulement apres lecture du transfert servi). ISSRA_PALIER=tout : construction complete pour les tests, jamais archivee.
+export const PALIERS = { 1: ["MA", "FR", "BE", "SA", "EG", "DZ", "TN", "TR", "ID", "PK"] };
+export const PALIER_NOM = process.env.ISSRA_PALIER ?? "1";
+if (PALIER_NOM !== "tout" && !PALIERS[PALIER_NOM]) throw new Error(`ISSRA_PALIER inconnu : ${PALIER_NOM}`);
+const PALIER = PALIER_NOM === "tout" ? null : new Set(PALIERS[PALIER_NOM]);
+export const dansPalier = (v) => !PALIER || PALIER.has(v.pays.cc);
 // Publication par langue : une page arabe n existe que si GeoNames donne le nom arabe de la ville (aucun titre en lettres latines).
-export const publiee = (v, l) => l !== "ar" || v.arabe;
+export const publiee = (v, l) => dansPalier(v) && (l !== "ar" || v.arabe);
 export const villesDe = (p, l) => p.villes.filter((v) => publiee(v, l));
 export const paysPublie = (p, l) => villesDe(p, l).length > 0;
 
