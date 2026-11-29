@@ -1,0 +1,47 @@
+/* Pages « horaires de priere » : complement de styles.css (jetons LANTERNE). Proprietes logiques : RTL arabe sans duplication. */
+@import "./styles.css";
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.fil{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:14px 0 0;font-size:.9rem;color:var(--texte-2)}
+.fil a{display:inline-flex;align-items:center;min-height:44px;color:var(--lien)}
+.h-tete{padding:4px 0 14px}
+.h-tete h1{margin:0;font-size:clamp(1.6rem,4.6vw,2.4rem);line-height:1.15}
+.h-tete p{margin:6px 0 0;color:var(--texte-2)}
+.jour{background:var(--carte);border:1px solid var(--trait);border-radius:var(--r);box-shadow:var(--ombre);overflow:hidden}
+.prochaine{display:grid;gap:2px;padding:20px;color:#fff;background:radial-gradient(120% 140% at 100% 0,var(--hero-h) 0,var(--hero-m) 45%,var(--hero-b) 100%)}
+.prochaine .pe{font-size:.85rem;opacity:.85;text-transform:uppercase;letter-spacing:.06em}
+.prochaine b{font-size:clamp(1.8rem,6vw,2.4rem);line-height:1.1;color:var(--or-hero)}
+.prochaine .ph{font-size:1.05rem}
+.prochaine time{font-weight:800;font-variant-numeric:tabular-nums}
+.date{margin:0;padding:12px 20px 0;color:var(--texte-2);font-size:.95rem}
+.prieres{list-style:none;margin:0;padding:8px 12px 12px;display:grid;gap:4px;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.prieres li{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:48px;padding:8px 12px;border-radius:12px;border:1px solid transparent}
+.prieres li time{font-weight:700;font-size:1.15rem;font-variant-numeric:tabular-nums}
+.prieres li[data-p=lever]{color:var(--texte-2)}
+.prieres li[data-prochaine]{background:color-mix(in srgb,var(--or-h) 22%,var(--carte));border-color:var(--or-b);font-weight:700}
+.reglages{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));padding:14px 20px 20px;border-top:1px solid var(--trait)}
+.reglages label{display:grid;gap:6px;font-size:.9rem;color:var(--texte-2)}
+.reglages select{min-height:48px;padding:0 12px;font:inherit;font-size:1rem;color:var(--texte);background:var(--fond);border:1px solid var(--trait);border-radius:12px}
+.bloc{margin-top:20px;padding:18px 20px;background:var(--carte);border:1px solid var(--trait);border-radius:var(--r);box-shadow:var(--ombre)}
+.bloc h2{margin:0 0 10px;font-size:1.15rem}
+.note{margin:0 0 10px;color:var(--texte-2);font-size:.9rem}
+.qibla{display:flex;gap:16px;align-items:center}
+.qibla svg{flex:none}
+.qibla .c{fill:var(--fond);stroke:var(--trait);stroke-width:2}
+.qibla .n{font:700 9px system-ui,sans-serif;fill:var(--texte-2)}
+.qibla .f{fill:var(--sarcelle)}
+.qibla p{margin:0}
+.defile{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tab{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:.95rem}
+.tab th,.tab td{padding:8px 10px;text-align:start;white-space:nowrap;border-bottom:1px solid var(--trait)}
+.tab thead th{font-size:.8rem;color:var(--texte-2);font-weight:600}
+.tab tbody th{font-weight:600}
+.tab tr[aria-current]{background:color-mix(in srgb,var(--or-h) 22%,var(--carte))}
+.infos{display:grid;grid-template-columns:max-content 1fr;gap:8px 16px;margin:0}
+.infos dt{color:var(--texte-2)}
+.infos dd{margin:0}
+.liens{list-style:none;margin:0;padding:0;display:grid;gap:4px 16px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.liens a{display:flex;align-items:center;min-height:44px}
+.liens small{color:var(--texte-2);margin-inline-start:4px}
+.villes{margin-top:12px}
+[dir=rtl] .fil span{transform:scaleX(-1)}
+@media (max-width:480px){.prieres{grid-template-columns:1fr}.qibla{align-items:flex-start}}

@@ -1,0 +1,21 @@
+---
+import BaseHoraires from "../layouts/BaseHoraires.astro";
+import { H } from "../i18n-horaires.mjs";
+import { LANGUES_H, urlVille, urlPays, urlRacine, villes } from "../lib/villes.mjs";
+const { lang } = Astro.props;
+const t = H[lang];
+const { liste, pays } = villes();
+const grandes = [...liste].sort((a, b) => b.pop - a.pop || a.id - b.id).slice(0, 30);
+const tri = [...pays].sort((a, b) => a.noms[lang].localeCompare(b.noms[lang], t.locale));
+const alternates = [...LANGUES_H.map((l) => ({ lang: l, href: urlRacine(l) })), { lang: "x-default", href: urlRacine("en") }];
+---
+<BaseHoraires lang={lang} titre={t.titreRacine} description={t.descRacine} alternates={alternates}>
+  <section class="hero"><h1>{t.h1Racine}</h1><p>{t.sousRacine}</p></section>
+  <section class="bloc" aria-labelledby="t-grandes"><h2 id="t-grandes">{t.villesPeuplees}</h2>
+    <ul class="liens">{grandes.map((v) => <li><a href={urlVille(v, lang)}>{v.noms[lang]}<small> · {v.pays.noms[lang]}</small></a></li>)}</ul></section>
+  <section class="bloc" aria-labelledby="t-pays"><h2 id="t-pays">{t.pays}</h2>
+    <div class="chercher"><input id="q" type="search" inputmode="search" autocomplete="off" placeholder={t.tousPays} aria-label={t.tousPays} aria-controls="liste"></div>
+    <ul class="liens villes" id="liste">{tri.map((p) => <li><a href={urlPays(p, lang)}>{p.noms[lang]}</a></li>)}</ul>
+    <p class="vide" id="vide" hidden role="status">{t.aucuneVille}</p></section>
+  <script>import "../scripts/filtre.mjs";</script>
+</BaseHoraires>

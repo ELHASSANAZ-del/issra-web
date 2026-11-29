@@ -1,0 +1,6 @@
+---
+import Pays from "../../../../components/Pays.astro";
+import { villes } from "../../../../lib/villes.mjs";
+export function getStaticPaths() { return villes().pays.map((p) => ({ params: { pays: p.slugs.ar }, props: { p } })); }
+---
+<Pays lang="ar" p={Astro.props.p} />

@@ -1,0 +1,64 @@
+---
+// Coquille des pages « horaires de priere » (FR/AR/EN, ~96 000 pages) : memes entete, pied et barre app que Base.astro,
+// mais feuilles de style EXTERNES et mises en cache (Base les integre a chaque page : +9 ko x 96 000 pages).
+// Base.astro reste inchange pour garder les pages Coran identiques octet pour octet (O60).
+import hcssUrl from "../horaires.css?url";
+import { STORE } from "../i18n.mjs";
+import { H, DIR, NOM_LANGUE, } from "../i18n-horaires.mjs";
+import { LANGUES_H, urlRacine } from "../lib/villes.mjs";
+const { lang, titre, description, alternates, jsonld = [] } = Astro.props;
+const t = H[lang];
+const canon = new URL(Astro.url.pathname, Astro.site).href;
+const coran = { fr: "/issra/fr/coran/", en: "/issra/en/quran/" }[lang];
+---
+<!doctype html>
+<html lang={lang} dir={DIR[lang]}>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{titre}</title>
+<meta name="description" content={description}>
+<link rel="canonical" href={canon}>
+{alternates.map((a) => <link rel="alternate" hreflang={a.lang} href={new URL(a.href, Astro.site).href}>)}
+<meta name="theme-color" content="#0A1A4A" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#071440" media="(prefers-color-scheme: dark)">
+<link rel="stylesheet" href={hcssUrl}>
+<link rel="icon" href="/issra/favicon-32.png" sizes="32x32" type="image/png">
+<link rel="apple-touch-icon" href="/issra/apple-touch-icon.png">
+<meta property="og:type" content="website"><meta property="og:title" content={titre}><meta property="og:description" content={description}><meta property="og:url" content={canon}><meta property="og:image" content="https://ihyinspiration.net/issra/icone-512.png"><meta property="og:locale" content={{ fr: "fr_FR", ar: "ar_AR", en: "en_US" }[lang]}>
+{jsonld.map((j) => <script type="application/ld+json" set:html={JSON.stringify(j).replace(/</g, "\\u003c")} />)}
+</head>
+<body>
+<a class="saut" href="#contenu">{t.aller}</a>
+<header class="entete"><div class="l">
+  <a class="marque" href={urlRacine(lang)}><img src="/issra/icone-96.png" width="36" height="36" alt="">ISSRA</a>
+  <nav aria-label={t.horaires}>
+    {coran && <a href={coran}>{t.coran}</a>}
+    <a href={urlRacine(lang)} aria-current="page">{t.horaires}</a>
+    {LANGUES_H.filter((l) => l !== lang).map((l) => { const h = alternates.find((a) => a.lang === l)?.href; return h && <a class="l2" href={h} hreflang={l} lang={l}>{NOM_LANGUE[l]}</a>; })}
+  </nav>
+</div></header>
+<main id="contenu"><slot /></main>
+<footer class="pied"><div class="l">
+  <h2>{t.sources}</h2>
+  <p>{t.geonames} <a href="https://www.geonames.org" rel="noopener">geonames.org</a></p>
+  <p>{t.calcul}</p>
+  <p>{t.aucunTraceur}</p>
+  <p>{t.editeur}</p>
+  <nav aria-label={t.sources}>
+    <a href={`/${lang}/apps/issra/`}>ISSRA</a>
+    <a href={`/${lang}/privacy/`}>{t.confidentialite}</a>
+    <a href={`/${lang}/terms/`}>{t.conditions}</a>
+    <a href="/">{t.accueilIhy}</a>
+  </nav>
+</div></footer>
+<aside class="app" aria-label="ISSRA"><div class="l">
+  <img src="/issra/icone-96.png" width="44" height="44" alt="">
+  <p><b>{t.appTitre}</b><small>{t.appSous}</small></p>
+  <a class="bouton" data-store data-apple={STORE.apple.replace("issra-web", "issra-web-horaires")} href={STORE.play.replace("issra-web", "issra-web-horaires")}>{t.appBouton}</a>
+</div></aside>
+<script is:inline>
+(function(){var a=document.querySelector("[data-store]"),u=navigator.userAgent;if(a&&(/iPhone|iPad|iPod/.test(u)||/Macintosh/.test(u)&&"ontouchend"in document))a.href=a.dataset.apple;})();
+</script>
+</body>
+</html>

@@ -4,6 +4,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "
 import { join, relative } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
+import { villes } from "../src/lib/villes.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
 const DIST = join(RACINE, "dist");
@@ -27,7 +28,7 @@ for (const [l, nom, seg, desc] of [["fr", "ISSRA – Le Coran", "coran", "Lire l
   writeFileSync(sw, readFileSync(sw, "utf8").replace("__VERSION__", h.digest("hex").slice(0, 12)));
 }
 const fichiers = [];
-(function parcourir(d) { for (const f of readdirSync(d).sort()) { const p = join(d, f); statSync(p).isDirectory() ? parcourir(p) : fichiers.push(p); } })(SITE);
+(function parcourir(d) { for (const f of readdirSync(d).sort()) { const p = join(d, f); statSync(p).isDirectory() ? parcourir(p) : /^sitemap(-\d+)?\.xml$/.test(f) || fichiers.push(p); } })(SITE);
 const pages = fichiers.filter((f) => f.endsWith("index.html"));
 const urlDe = (f) => `${BASE}/${relative(DIST, f).replace(/index\.html$/, "")}`;
 const existe = new Set(pages.map(urlDe));
@@ -49,7 +50,7 @@ for (const f of pages) {
     const cible = BASE + m[1];
     if (!existe.has(cible) && !existsSync(join(DIST, m[1]))) erreurs.push(`${u} : lien interne mort ${m[1]}`);
   }
-  if (/https?:\/\/(?!ihyinspiration\.net|tanzil\.net|quranenc\.com|play\.google\.com|apps\.apple\.com|schema\.org|creativecommons\.org)[a-z0-9.-]+/i.test(h.replace(/<a [^>]*>/g, ""))) erreurs.push(`${u} : hote externe hors liens`);
+  if (/https?:\/\/(?!ihyinspiration\.net|tanzil\.net|quranenc\.com|play\.google\.com|apps\.apple\.com|schema\.org|creativecommons\.org|www\.geonames\.org)[a-z0-9.-]+/i.test(h.replace(/<a [^>]*>/g, ""))) erreurs.push(`${u} : hote externe hors liens`);
 }
 for (const [u, alt] of hreflangs) for (const [l, cible] of Object.entries(alt)) {
   if (l === "x-default") continue;
@@ -58,11 +59,17 @@ for (const [u, alt] of hreflangs) for (const [l, cible] of Object.entries(alt)) 
 }
 
 const apercu = readFileSync(join(RACINE, "data", "coran", "001.json"), "utf8").includes('"apercu":true');
-writeFileSync(join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[...existe].sort().map((u) => `<url><loc>${u}</loc></url>`).join("\n")}\n</urlset>\n`);
+// Sitemap : index /issra/sitemap.xml (declare par robots.txt du site IHY) vers des tranches de 40 000 URL au plus (limite 50 000).
+const urls = [...existe].sort(), TRANCHE = 40000, tranches = [];
+for (let i = 0; i < urls.length; i += TRANCHE) tranches.push(urls.slice(i, i + TRANCHE));
+tranches.forEach((t, i) => writeFileSync(join(SITE, `sitemap-${i + 1}.xml`), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${t.map((u) => `<url><loc>${u}</loc></url>`).join("\n")}\n</urlset>\n`));
+writeFileSync(join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${tranches.map((_, i) => `<sitemap><loc>${BASE}/issra/sitemap-${i + 1}.xml</loc></sitemap>`).join("\n")}\n</sitemapindex>\n`);
 
-if (pages.length !== 2 * 115) erreurs.push(`nombre de pages ${pages.length}, attendu 230`);
+// Attendu : 2 x 115 pages Coran + 3 langues x (racine + pays + villes) horaires.
+const { liste: lv, pays: lp } = villes(), attendu = 2 * 115 + 3 * (1 + lp.length + lv.length);
+if (pages.length !== attendu) erreurs.push(`nombre de pages ${pages.length}, attendu ${attendu}`);
 if (erreurs.length) { console.error(erreurs.slice(0, 40).join("\n")); console.error(`ECHEC : ${erreurs.length} defaut(s)`); process.exit(1); }
-console.log(`check ok : ${pages.length} pages, ${fichiers.length + 3} fichiers, liens et hreflang coherents`);
+console.log(`check ok : ${pages.length} pages, ${fichiers.length + tranches.length + 1} fichiers, liens et hreflang coherents`);
 
 if (process.argv.includes("--archive")) {
   if (apercu) { console.error("REFUS : construction d apercu (traductions non autorisees) : pas d archive publiable"); process.exit(1); }

@@ -9,7 +9,8 @@ const port = +(process.argv[2] || 4391);
 const actuelle = process.argv.includes("--csp-actuelle");
 const DIST = join(process.cwd(), "dist");
 const CSP = "default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-export const CSP_ISSRA = CSP.replace("script-src 'unsafe-inline';", "script-src 'unsafe-inline'; worker-src 'self';");
+// /issra/** : 'self' pour les feuilles et scripts externes mis en cache des pages horaires (96 000 pages) ; regle jumelle dans ihy-site firebase.json.
+export const CSP_ISSRA = CSP.replace("style-src 'unsafe-inline'; script-src 'unsafe-inline';", "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; worker-src 'self';");
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".woff2": "font/woff2", ".xml": "application/xml", ".txt": "text/plain; charset=utf-8", ".css": "text/css" };
 
 createServer(async (req, res) => {

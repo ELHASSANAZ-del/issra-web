@@ -1,0 +1,147 @@
+// Modele des pages « horaires de priere » : villes GeoNames (data/villes.json), slugs, pays, methode, qibla, voisines.
+// Tout est deterministe (meme entree -> meme sortie) : aucune date courante, aucun appel reseau.
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { calculer, hhmm } from "./horaires.mjs";
+import { decalageH } from "./fuseau.mjs";
+
+export const LANGUES_H = ["fr", "ar", "en"];
+export const SEG_H = { fr: "horaires-priere", ar: "mawaqit-al-salat", en: "prayer-times" };
+export const ANNEE_REF = 2027; // tableau annuel statique (1er de chaque mois) : ne change pas a chaque construction
+
+// Territoires : nom et rattachement affiches (decision a trancher, voir PLANCHE). Cle = code GeoNames.
+export const TERRITOIRES = {
+  EH: { cc: "MA" }, // villes du Sahara rattachees au Maroc
+  PS: { noms: { fr: "Palestine", ar: "فلسطين", en: "Palestine" } },
+};
+const VILLE_PAYS = { 281184: "PS" }; // Jerusalem (GeoNames IL) -> Palestine
+
+// Methode par defaut par pays (la plus proche de l autorite locale parmi les 7 methodes de l app ; modifiable sur la page).
+const METHODE_PAYS = {
+  MA: "MOROCCO", EH: "MOROCCO", FR: "FRANCE",
+  US: "ISNA", CA: "ISNA",
+  SA: "MAKKAH", AE: "MAKKAH", KW: "MAKKAH", QA: "MAKKAH", BH: "MAKKAH", OM: "MAKKAH", YE: "MAKKAH",
+  EG: "EGYPT", SD: "EGYPT", LY: "EGYPT", SY: "EGYPT", LB: "EGYPT", JO: "EGYPT", PS: "EGYPT", IQ: "EGYPT", MY: "EGYPT", ID: "EGYPT", BN: "EGYPT", SG: "EGYPT",
+  PK: "KARACHI", IN: "KARACHI", BD: "KARACHI", AF: "KARACHI", NP: "KARACHI", LK: "KARACHI",
+};
+export const methodePays = (cc) => METHODE_PAYS[cc] ?? "MWL";
+// Asr hanafite par defaut la ou l ecole hanafite domine.
+const HANAFI = new Set(["PK", "IN", "BD", "AF", "TR", "AZ", "KZ", "UZ", "TM", "TJ", "KG", "BA", "AL", "XK", "MK"]);
+export const asrPays = (cc) => (HANAFI.has(cc) ? "HANAFI" : "STANDARD");
+
+export const slug = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[æ]/g, "ae").replace(/[øØ]/g, "o").replace(/[łŁ]/g, "l").replace(/[đĐ]/g, "d").replace(/ı/g, "i").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+const NOMS_PAYS = Object.fromEntries(LANGUES_H.map((l) => [l, new Intl.DisplayNames([l], { type: "region" })]));
+export const nomPays = (cc, l) => TERRITOIRES[cc]?.noms?.[l] ?? NOMS_PAYS[l].of(cc);
+const nettoyerRegion = (s) => s?.replace(/^(Région|Region|Province de|Province of|Wilaya de|Préfecture de|Gouvernorat de)\s+/i, "").replace(/\s+(Region|Province|Governorate|Prefecture|Wilaya)$/i, "") ?? null;
+
+// Qibla : azimut du grand cercle vers la Kaaba (21.4225 N, 39.8262 E), et distance (km).
+const KAABA = [21.4225, 39.8262];
+const R = Math.PI / 180;
+export function qibla(lat, lon) {
+  const [p1, p2, dl] = [lat * R, KAABA[0] * R, (KAABA[1] - lon) * R];
+  const az = Math.atan2(Math.sin(dl), Math.cos(p1) * Math.tan(p2) - Math.sin(p1) * Math.cos(dl)) / R;
+  return Math.round(((az % 360) + 360) % 360 * 10) / 10;
+}
+export function distanceKm(lat1, lon1, lat2, lon2) {
+  const a = Math.sin(((lat2 - lat1) * R) / 2) ** 2 + Math.cos(lat1 * R) * Math.cos(lat2 * R) * Math.sin(((lon2 - lon1) * R) / 2) ** 2;
+  return 6371 * 2 * Math.asin(Math.sqrt(a));
+}
+
+let cache;
+export function villes() {
+  if (cache) return cache;
+  const d = JSON.parse(readFileSync(join(process.cwd(), "data", "villes.json"), "utf8"));
+  const col = Object.fromEntries(d.colonnes.map((c, i) => [c, i]));
+  const liste = d.villes.map((r) => {
+    const cc = VILLE_PAYS[r[col.id]] ?? TERRITOIRES[r[col.cc]]?.cc ?? r[col.cc];
+    const a1 = r[col.a1];
+    return {
+      id: r[col.id], cc, lat: r[col.lat], lon: r[col.lon], pop: r[col.pop], tz: r[col.tz],
+      noms: { fr: r[col.fr] ?? r[col.nom], ar: r[col.ar] ?? r[col.nom], en: r[col.en] ?? r[col.nom] },
+      region: a1 ? { fr: nettoyerRegion(a1[1] ?? a1[0]), ar: nettoyerRegion(a1[2] ?? a1[0]), en: nettoyerRegion(a1[3] ?? a1[0]) } : null,
+      base: slug(r[col.ascii] || r[col.nom]) || String(r[col.id]),
+      regionSlug: a1 ? slug(a1[0]) : "",
+    };
+  });
+  // Doublons GeoNames : meme nom a moins de 3 km (« Mandaluyong » / « Mandaluyong City ») ou arrondissement numerote
+  // d une ville plus peuplee a moins de 15 km (« Paris 16 Passy », « Marseille 08 ») : la plus peuplee reste.
+  const garde = [], proches = new Map(), cleP = (v) => `${v.cc},${Math.round(v.lat * 20)},${Math.round(v.lon * 20)}`;
+  const parNomEn = new Map();
+  for (const v of liste) { const k = `${v.cc},${slug(v.noms.en)}`; (parNomEn.get(k) ?? parNomEn.set(k, []).get(k)).push(v); }
+  for (const v of [...liste].sort((a, b) => b.pop - a.pop || a.id - b.id)) {
+    const n = slug(v.noms.en), [ci, cj] = [Math.round(v.lat * 20), Math.round(v.lon * 20)];
+    let doublon = false;
+    for (let i = ci - 1; i <= ci + 1 && !doublon; i++) for (let j = cj - 1; j <= cj + 1 && !doublon; j++)
+      for (const w of proches.get(`${v.cc},${i},${j}`) ?? []) { const m = slug(w.noms.en), d = distanceKm(v.lat, v.lon, w.lat, w.lon); if (((n.startsWith(m) || m.startsWith(n)) && d < 3)) { doublon = true; break; } }
+    const mere = n.match(/^([a-z][a-z-]{2,}?)-\d/)?.[1]; // « paris-16-passy » -> « paris »
+    if (!doublon && mere) doublon = (parNomEn.get(`${v.cc},${mere}`) ?? []).some((w) => distanceKm(v.lat, v.lon, w.lat, w.lon) < 15);
+    if (doublon) continue;
+    garde.push(v); (proches.get(cleP(v)) ?? proches.set(cleP(v), []).get(cleP(v))).push(v);
+  }
+  liste.length = 0; liste.push(...garde.sort((a, b) => a.id - b.id));
+  // Slug unique par pays : nom, puis nom-region, puis nom-id (la plus peuplee garde le nom seul).
+  const parPays = new Map();
+  for (const v of liste) (parPays.get(v.cc) ?? parPays.set(v.cc, []).get(v.cc)).push(v);
+  for (const vs of parPays.values()) {
+    vs.sort((a, b) => b.pop - a.pop || a.id - b.id);
+    const pris = new Set();
+    for (const v of vs) {
+      let s = v.base;
+      if (pris.has(s) && v.regionSlug) s = `${v.base}-${v.regionSlug}`;
+      if (pris.has(s)) s = `${v.base}-${v.id}`;
+      pris.add(s); v.slug = s;
+    }
+  }
+  // Pays : slug par langue (ar reprend le slug anglais), methode, villes.
+  const pays = [...parPays.keys()].sort().map((cc) => ({
+    cc, villes: parPays.get(cc), methode: methodePays(cc), asr: asrPays(cc),
+    noms: Object.fromEntries(LANGUES_H.map((l) => [l, nomPays(cc, l)])),
+    slugs: { fr: slug(nomPays(cc, "fr")), en: slug(nomPays(cc, "en")), ar: slug(nomPays(cc, "en")) },
+  }));
+  const paysDe = new Map(pays.map((p) => [p.cc, p]));
+  for (const l of LANGUES_H) { const vus = new Set(); for (const p of pays) { if (vus.has(p.slugs[l])) p.slugs[l] += "-" + p.cc.toLowerCase(); vus.add(p.slugs[l]); } }
+  for (const v of liste) v.pays = paysDe.get(v.cc);
+  // Voisines : 6 villes les plus proches du meme pays (grille de 2 degres pour rester rapide).
+  for (const vs of parPays.values()) {
+    const grille = new Map(), cle = (a, b) => `${a},${b}`;
+    for (const v of vs) { const k = cle(Math.floor(v.lat / 2), Math.floor(v.lon / 2)); (grille.get(k) ?? grille.set(k, []).get(k)).push(v); }
+    for (const v of vs) {
+      let cands = [], r = 1;
+      while (r <= 8) {
+        cands = [];
+        const [gi, gj] = [Math.floor(v.lat / 2), Math.floor(v.lon / 2)];
+        for (let i = gi - r; i <= gi + r; i++) for (let j = gj - r; j <= gj + r; j++) for (const w of grille.get(cle(i, j)) ?? []) if (w !== v) cands.push(w);
+        if (cands.length >= 6) break;
+        r *= 2;
+      }
+      // Quartiers d une meme ville (< 5 km) seulement en dernier recours : on propose d abord de vraies villes voisines.
+      const tri = cands.map((w) => [distanceKm(v.lat, v.lon, w.lat, w.lon), w]).sort((a, b) => (a[0] < 5) - (b[0] < 5) || a[0] - b[0] || a[1].id - b[1].id);
+      v.voisines = tri.slice(0, 6).map((x) => x[1]);
+    }
+  }
+  // Precision du titre quand deux villes du meme pays portent le meme nom : region, sinon coordonnees.
+  for (const l of LANGUES_H) for (const vs of parPays.values()) {
+    const compte = (f) => { const c = new Map(); for (const v of vs) c.set(f(v), (c.get(f(v)) ?? 0) + 1); return c; };
+    const parNom = compte((v) => v.noms[l]), parNomRegion = compte((v) => v.noms[l] + "|" + (v.region?.[l] ?? ""));
+    for (const v of vs) {
+      v.ext ??= {};
+      const r = v.region?.[l];
+      v.ext[l] = parNom.get(v.noms[l]) < 2 ? null : r && r !== v.noms[l] && parNomRegion.get(v.noms[l] + "|" + r) < 2 ? r : `${v.lat.toFixed(2)}, ${v.lon.toFixed(2)}`;
+    }
+  }
+  cache = { liste, pays, paysDe };
+  return cache;
+}
+
+export const urlVille = (v, l) => `/issra/${l}/${SEG_H[l]}/${v.pays.slugs[l]}/${v.slug}/`;
+export const urlPays = (p, l) => `/issra/${l}/${SEG_H[l]}/${p.slugs[l]}/`;
+export const urlRacine = (l) => `/issra/${l}/${SEG_H[l]}/`;
+
+// Tableau annuel statique : horaires du 1er de chaque mois de ANNEE_REF (methode et asr par defaut du pays).
+export function tableauAnnuel(v) {
+  return Array.from({ length: 12 }, (_, i) => {
+    const t = calculer({ annee: ANNEE_REF, mois: i + 1, jour: 1, lat: v.lat, lon: v.lon, tzOffsetHours: decalageH(v.tz, ANNEE_REF, i + 1, 1), methode: v.pays.methode, asr: v.pays.asr });
+    return { mois: i + 1, ...Object.fromEntries(Object.entries(t).map(([k, m]) => [k, hhmm(m)])) };
+  });
+}
