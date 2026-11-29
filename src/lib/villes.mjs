@@ -52,6 +52,13 @@ export const nomPays = (cc, l) => {
 };
 const nettoyerRegion = (s) => s?.replace(/^(Région|Region|Province de|Province of|Wilaya de|Préfecture de|Gouvernorat de)\s+/i, "").replace(/\s+(Region|Province|Governorate|Prefecture|Wilaya)$/i, "") ?? null;
 
+// Noms affiches : apostrophe typographique (Ta’if, L’Haÿ-les-Roses), comme les textes d interface ; les slugs restent
+// calcules sur le nom brut (slug traite ' et ’ de la meme facon) et la recherche ignore les deux.
+export const typo = (s) => s?.replace(/'/g, "\u2019") ?? s;
+// Noms GeoNames inexploitables (numeros de « chak » du Pendjab ecrits en toutes lettres : « Chak Thirty-one -Eleven Left ») :
+// villes non publiees plutot qu un titre faux.
+export const NOM_ABERRANT = /^Chak\b.*\b(One|Two|Three|Four|Five|Six|Seven|Eight|Nine|Ten|Eleven|Twelve|Thirteen|Fourteen|Fifteen|Sixteen|Seventeen|Eighteen|Nineteen|Twenty|Thirty|Forty|Fifty|Sixty|Seventy|Eighty|Ninety|Hundred)\b/;
+
 // Qibla : azimut du grand cercle vers la Kaaba (21.4225 N, 39.8262 E), et distance (km).
 const KAABA = [21.4225, 39.8262];
 const R = Math.PI / 180;
@@ -82,13 +89,13 @@ export function villes() {
   if (cache) return cache;
   const d = JSON.parse(readFileSync(join(process.cwd(), "data", "villes.json"), "utf8"));
   const col = Object.fromEntries(d.colonnes.map((c, i) => [c, i]));
-  const liste = d.villes.map((r) => {
+  const liste = d.villes.filter((r) => !NOM_ABERRANT.test(r[col.en] ?? r[col.nom])).map((r) => {
     const cc = VILLE_PAYS[r[col.id]] ?? TERRITOIRES[r[col.cc]]?.cc ?? r[col.cc];
     const a1 = r[col.a1];
     return {
       id: r[col.id], cc, lat: r[col.lat], lon: r[col.lon], pop: r[col.pop], tz: r[col.tz], arabe: arabeSeul(r[col.ar]),
-      noms: { fr: r[col.fr] ?? r[col.nom], ar: r[col.ar] ?? r[col.nom], en: r[col.en] ?? r[col.nom] },
-      region: a1 ? { fr: nettoyerRegion(a1[1] ?? a1[0]), ar: arabeSeul(a1[2]) ? nettoyerRegion(a1[2]) : null, en: nettoyerRegion(a1[3] ?? a1[0]) } : null,
+      noms: { fr: typo(r[col.fr] ?? r[col.nom]), ar: r[col.ar] ?? r[col.nom], en: typo(r[col.en] ?? r[col.nom]) },
+      region: a1 ? { fr: typo(nettoyerRegion(a1[1] ?? a1[0])), ar: arabeSeul(a1[2]) ? nettoyerRegion(a1[2]) : null, en: typo(nettoyerRegion(a1[3] ?? a1[0])) } : null,
       bases: { fr: slug(r[col.fr] ?? r[col.ascii] ?? r[col.nom]) || slug(r[col.ascii] || r[col.nom]) || String(r[col.id]), en: slug(r[col.en] ?? r[col.ascii] ?? r[col.nom]) || slug(r[col.ascii] || r[col.nom]) || String(r[col.id]) },
       regionSlugs: a1 ? { fr: slug(a1[1] ?? a1[0]), en: slug(a1[3] ?? a1[0]) } : { fr: "", en: "" },
     };
