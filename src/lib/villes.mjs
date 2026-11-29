@@ -48,15 +48,21 @@ export function distanceKm(lat1, lon1, lat2, lon2) {
   return 6371 * 2 * Math.asin(Math.sqrt(a));
 }
 
-// Nom arabe utilisable : ecriture arabe, sans lettre latine (GeoNames range parfois une translitteration sous « ar »).
-const arabeSeul = (s) => /[\u0600-\u06ff]/.test(s ?? "") && !/[A-Za-z\u00c0-\u024f\u1e00-\u1eff]/.test(s);
+// Nom arabe utilisable : uniquement l ecriture arabe (GeoNames range parfois sous « ar » une translitteration latine
+// ou un melange cyrillique/thai/bengali), chiffres, espaces et ponctuation de nom.
+export const arabeSeul = (s) => /^[\p{Script_Extensions=Arabic}0-9\s'’(),.-]+$/u.test(s ?? "") && /\p{Script=Arabic}/u.test(s);
+// Marques bidi et caracteres invisibles retires a la lecture (R6) : U+200B-200F, U+202A-202E, U+2066-2069, U+FEFF.
+const PLAGES = [[0x200b, 0x200f], [0x202a, 0x202e], [0x2066, 0x2069], [0xfeff, 0xfeff]];
+export const INVISIBLES = new RegExp("[" + PLAGES.map(([a, b]) => String.fromCharCode(a) + "-" + String.fromCharCode(b)).join("") + "]", "g");
+const net = (s) => (typeof s === "string" ? s.replace(INVISIBLES, "").trim() : s);
 
 let cache;
 export function villes() {
   if (cache) return cache;
   const d = JSON.parse(readFileSync(join(process.cwd(), "data", "villes.json"), "utf8"));
   const col = Object.fromEntries(d.colonnes.map((c, i) => [c, i]));
-  const liste = d.villes.map((r) => {
+  const liste = d.villes.map((r0) => {
+    const r = r0.map((x, i) => (i === col.a1 && Array.isArray(x) ? x.map(net) : net(x)));
     const cc = VILLE_PAYS[r[col.id]] ?? TERRITOIRES[r[col.cc]]?.cc ?? r[col.cc];
     const a1 = r[col.a1];
     return {

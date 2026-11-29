@@ -39,11 +39,11 @@ if (racine) {
     const n = maintenant(tz), utc = new Date(Date.UTC(n.annee, n.mois - 1, n.jour)), t = jour(n.annee, n.mois, n.jour), ok = def(n.annee, n.mois, n.jour);
     document.getElementById("date-jour").textContent = fmtDate.format(utc) + " · " + fmtHijri.format(utc);
     // Prochaine priere (le lever du soleil n est pas une priere) : premier instant a venir sur hier, aujourd hui, demain.
-    const maint = Date.now(), suite = [-1, 0, 1, 2].flatMap((j) => instants(...decale(utc, j))).sort((x, y) => x.at - y.at).find((e) => e.at > maint);
+    const maint = Date.now(), suite = [-1, 0, 1, 2].flatMap((j) => instants(...decale(utc, j)).map((e) => ({ ...e, j }))).sort((x, y) => x.at - y.at).find((e) => e.at > maint);
     for (const k of ORDRE) {
       const li = document.querySelector(`[data-p="${k}"]`);
       li.querySelector("time").textContent = affiche(t, ok, k);
-      li.toggleAttribute("data-prochaine", k === suite?.k);
+      li.toggleAttribute("data-prochaine", k === suite?.k && suite.j === 0); // ligne du jour seulement pour une priere du jour
     }
     const nom = document.getElementById("prochaine-nom"), txt = suite ? L.prieres[suite.k] : "—";
     if (nom.textContent !== txt) nom.textContent = txt; // annonce vocale seulement quand la priere change

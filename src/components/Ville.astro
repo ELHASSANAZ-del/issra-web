@@ -61,7 +61,7 @@ const ld = [
   <section class="bloc" aria-labelledby="t-an">
     <h2 id="t-an">{t.annuel(ANNEE_REF)}</h2>
     <p class="note">{t.annuelNote}</p>
-    {annuel.some((r) => PRIERES.some((k) => r[k] === "—")) && <p class="note">{t.polaire}</p>}
+    {annuel.some((r) => PRIERES.some((k) => r[k] === "—")) && <p class="note">{t.polaireMois}</p>}
     <div class="defile"><table class="tab"><thead><tr><th scope="col">{t.mois}</th>{PRIERES.map((k) => <th scope="col">{t.prieres[k]}</th>)}</tr></thead>
     <tbody>{annuel.map((r) => <tr><th scope="row">{moisNom.format(new Date(Date.UTC(ANNEE_REF, r.mois - 1, 1)))}</th>{PRIERES.map((k) => <td>{r[k]}</td>)}</tr>)}</tbody></table></div>
   </section>

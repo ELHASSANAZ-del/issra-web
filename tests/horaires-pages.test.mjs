@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { chromium } from "playwright";
-import { villes, urlVille, urlPays, LANGUES_H, tableauAnnuel, publiee, paysPublie } from "../src/lib/villes.mjs";
+import { villes, urlVille, urlPays, LANGUES_H, tableauAnnuel, publiee, paysPublie, INVISIBLES } from "../src/lib/villes.mjs";
 import { calculer, definis, hhmm } from "../src/lib/horaires.mjs";
 
 const BASE = process.env.ISSRA_URL || "http://localhost:4391";
@@ -103,8 +103,11 @@ test("licence GeoNames : registre et empreintes des fichiers bruts = ceux de dat
 test("arabe : page publiee seulement si le nom arabe existe (aucun titre en lettres latines), hreflang coherent", () => {
   const ar = liste.filter((v) => publiee(v, "ar"));
   assert.ok(ar.length > 8000 && ar.length < liste.length, `${ar.length} pages arabes`);
-  for (const v of ar) assert.doesNotMatch(v.noms.ar, /[A-Za-z\u00c0-\u024f\u1e00-\u1eff]/, `${v.id} ${v.noms.ar}`);
-  for (const v of ar) if (v.region?.ar) assert.doesNotMatch(v.region.ar, /[A-Za-z\u00c0-\u024f\u1e00-\u1eff]/, `region ${v.id}`);
+  const ARABE = /^[\p{Script_Extensions=Arabic}0-9\s'’(),.-]+$/u;
+  for (const v of ar) assert.match(v.noms.ar, ARABE, `${v.id} ${v.noms.ar}`);
+  for (const id of [2318123, 877178, 1150007, 1283465, 1608539, 2349276, 8601412]) assert.equal(trouve(id).arabe, false, `ecriture melangee ${id}`);
+  for (const v of liste) for (const n of [...Object.values(v.noms), ...Object.values(v.region ?? {})]) if (n) assert.doesNotMatch(n, new RegExp(INVISIBLES.source), `invisible ${v.id}`);
+  for (const v of ar) if (v.region?.ar) assert.match(v.region.ar, ARABE, `region ${v.id}`);
   assert.equal(publiee(PROTARAS, "ar"), false);
   const f = "dist" + urlVille(PROTARAS, "fr") + "index.html";
   if (!existsSync(f)) return assert.fail("construction absente : npm run build");
@@ -153,6 +156,22 @@ test("navigateur : Isha apres minuit, apres Isha, passage a l heure d ete, jour 
     await page.clock.setFixedTime(new Date("2027-03-28T00:00:00Z"));
     await page.reload({ waitUntil: "networkidle" });
     assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajrE), dans: fajrE - 120 });
+    // Paris, 31 octobre 2027 01:00 (heure d ete, retour a l heure d hiver a 03:00) : delai en temps reel.
+    const fajrH = calculer({ annee: 2027, mois: 10, jour: 31, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" }).fajr;
+    await page.clock.setFixedTime(new Date("2027-10-30T23:00:00Z"));
+    await page.reload({ waitUntil: "networkidle" });
+    assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajrH), dans: fajrH });
+    // Entre Fajr et le lever du soleil : la prochaine est Dhuhr (le lever n est pas une priere), ligne Dhuhr marquee.
+    const p1 = calculer({ annee: 2026, mois: 12, jour: 1, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" });
+    await page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 1) + (p1.fajr + 5 - 60) * 6e4));
+    await page.reload({ waitUntil: "networkidle" });
+    assert.ok(p1.fajr + 5 < p1.lever);
+    assert.equal((await carte()).nom, "Dhuhr");
+    assert.equal(await page.locator("[data-prochaine]").getAttribute("data-p"), "dhuhr");
+    // Apres Isha : la carte montre le Fajr de demain, aucune ligne du jour n est marquee.
+    await page.clock.setFixedTime(new Date("2026-12-01T21:00:00Z"));
+    await page.reload({ waitUntil: "networkidle" });
+    assert.equal(await page.locator("[data-prochaine]").count(), 0);
     // Mourmansk, 21 juin 2027 : « — » et note visible ; la prochaine priere est une priere definie.
     await page.clock.setFixedTime(new Date("2027-06-21T06:00:00Z"));
     await page.goto(BASE + urlVille(MOURMANSK, "fr"), { waitUntil: "networkidle" });
@@ -163,4 +182,14 @@ test("navigateur : Isha apres minuit, apres Isha, passage a l heure d ete, jour 
     await page.goto(BASE + urlVille(PARIS, "fr"), { waitUntil: "networkidle" });
     assert.equal(await page.locator("#polaire").isVisible(), false);
   } finally { await b.close(); }
+});
+
+test("CSP servie : 'self' seulement sur les pages horaires, pages Coran strictes", async () => {
+  const csp = async (u) => (await fetch(BASE + u)).headers.get("content-security-policy");
+  for (const u of [urlVille(PARIS, "fr"), urlVille(CASA, "ar"), urlPays(paysDe.get("FR"), "en")]) assert.match(await csp(u), /script-src 'self' 'unsafe-inline'/, u);
+  for (const u of ["/issra/fr/coran/1-al-fatiha/", "/issra/en/quran/"]) {
+    const c = await csp(u);
+    assert.match(c, /script-src 'unsafe-inline'; worker-src 'self'/, u);
+    assert.doesNotMatch(c, /(script|style)-src 'self'/, u);
+  }
 });
