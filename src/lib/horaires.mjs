@@ -57,3 +57,13 @@ export function calculer({ annee, mois, jour, lat, lon, tzOffsetHours, methode =
   const asrT = dhuhr + t(altAsr);
   return { fajr: minutes(fajr), lever: minutes(lever), dhuhr: minutes(dhuhr), asr: minutes(asrT), maghrib: minutes(maghrib), isha: minutes(isha) };
 }
+
+/** Horaires definis ce jour (hors moteur de l app, qui renvoie des valeurs repliees) : sans lever ni coucher du soleil
+ *  (soleil de minuit, nuit polaire), Fajr, lever, Maghrib et Isha n existent pas ; Asr seulement si le soleil atteint sa hauteur. */
+export function definis({ annee, mois, jour, lat, asr = 'STANDARD' }) {
+  const { decl } = sunPosition(julianDay(annee, mois, jour));
+  const cosH = alt => (sind(alt) - sind(lat) * sind(decl)) / (cosd(lat) * cosd(decl));
+  const soleil = Math.abs(cosH(-0.833)) <= 1;
+  const altAsr = deg(Math.atan2(1, (asr === 'HANAFI' ? 2 : 1) + tand(Math.abs(lat - decl))));
+  return { fajr: soleil, lever: soleil, dhuhr: true, asr: Math.abs(cosH(altAsr)) <= 1, maghrib: soleil, isha: soleil };
+}

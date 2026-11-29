@@ -21,5 +21,6 @@
       "url": "https://quranenc.com/downloads/csv/english_saheeh_v1.1.2-csv.1.csv",
       "cite": { "nom": "English Translation – Noor International Center", "version": "1.1.2", "licence": "QuranEnc terms (unmodified text, source and version cited)", "lien": "https://quranenc.com/en/browse/english_saheeh" }
     }
-  }
+  },
+  "geonames": {"releve": "2026-11-29", "url": "https://download.geonames.org/export/dump/", "fichiers": {"cities15000.txt": "33f201438d409bfcf2fd9e674f85983a948d83622e515249834a81e5d0e02d53", "admin1CodesASCII.txt": "2e4867f5397acb056ea26377601b57af37cb4c81399770225018e9e439e91ad3", "alt-villes-fr-ar-en.tsv": "46879004f1e11725dc924f4cf809ac12917991a76b579d7fe30c44980c2f26fb"}, "derive": "data/villes.json (scripts/villes.mjs)", "cite": {"nom": "GeoNames", "licence": "CC BY 4.0", "lien": "https://www.geonames.org"}}
 }
