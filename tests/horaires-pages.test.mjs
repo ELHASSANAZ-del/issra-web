@@ -115,7 +115,7 @@ test("arabe : page publiee seulement si le nom arabe existe (aucun titre en lett
   assert.doesNotMatch(h, /hreflang="ar"/, "pas d alternate arabe vers une page absente");
   assert.equal(existsSync("dist" + urlVille(PROTARAS, "ar") + "index.html"), false);
   const hAr = readFileSync("dist" + urlVille(CASA, "ar") + "index.html", "utf8");
-  for (const m of hAr.matchAll(/<h1>([^<]*)<\/h1>|<title>([^<]*)<\/title>/g)) assert.doesNotMatch((m[1] ?? m[2]).replace(/\bISSRA\b/g, ""), /[A-Za-z]{3}/, "titre arabe (hors marque)");
+  for (const m of hAr.matchAll(/<h1>([^<]*)<\/h1>|<title>([^<]*)<\/title>/g)) assert.doesNotMatch((m[1] ?? m[2]).replace(/\bIssra\b/g, ""), /[A-Za-z]{3}/, "titre arabe (hors marque)");
   for (const m of hAr.matchAll(/<ul class="liens">([\s\S]*?)<\/ul>/g)) assert.doesNotMatch(m[1].replace(/<[^>]+>/g, ""), /[A-Za-z]{3}/, "voisines en arabe");
   assert.ok(paysPublie(paysDe.get("MA"), "ar"));
 });
