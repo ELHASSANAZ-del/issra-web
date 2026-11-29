@@ -1,11 +1,14 @@
 // Page ville : horaires du jour, prochaine priere, mois en cours. Calcul local (meme moteur que l app), aucun appel reseau.
 // Reglages (methode, Asr) gardes dans localStorage seulement si l utilisateur les change ; aucun cookie.
 import { calculer, definis, hhmm } from "../lib/horaires.mjs";
-import { decalageH, maintenant } from "../lib/fuseau.mjs";
+import { decalageH, maintenant, zoneConnue } from "../lib/fuseau.mjs";
 
 const racine = document.querySelector("[data-ville]");
-if (racine) {
-  const { lat, lon, tz, m, a, lang } = racine.dataset;
+// Fuseau inconnu du navigateur (base IANA ancienne) : alias ancien nom, sinon page sans horaires du jour (note visible).
+const tz = racine && zoneConnue(racine.dataset.tz);
+if (racine && !tz) document.documentElement.classList.remove("js");
+if (racine && tz) {
+  const { lat, lon, m, a, lang } = racine.dataset;
   const L = JSON.parse(racine.dataset.l);
   const ORDRE = ["fajr", "lever", "dhuhr", "asr", "maghrib", "isha"];
   const selM = document.getElementById("methode"), selA = document.getElementById("asr");
@@ -18,6 +21,8 @@ if (racine) {
   const fmtHijri = new Intl.DateTimeFormat(L.locale.replace(/-u-.*/, "") + "-u-ca-islamic-umalqura" + (lang === "ar" ? "-nu-latn" : ""), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const fmtJour = new Intl.DateTimeFormat(L.locale, { weekday: "short", day: "numeric", timeZone: "UTC" });
   const fmtMois = new Intl.DateTimeFormat(L.locale, { month: "long", year: "numeric", timeZone: "UTC" });
+  // Francais : sans l ere « AH » (abreviation anglaise), le nom du mois hegirien suffit.
+  const hijri = (d) => (lang === "fr" ? fmtHijri.formatToParts(d).filter((p) => p.type !== "era").map((p) => p.value).join("").trim() : fmtHijri.format(d));
   const duree = (min) => { const h = Math.floor(min / 60), mn = min % 60; return (h ? new Intl.NumberFormat(L.locale, { style: "unit", unit: "hour" }).format(h) + " " : "") + new Intl.NumberFormat(L.locale, { style: "unit", unit: "minute" }).format(mn); };
 
   const def = (y, mo, d) => definis({ annee: y, mois: mo, jour: d, lat: +lat, asr: selA.value });
@@ -37,13 +42,15 @@ if (racine) {
 
   function rendre() {
     const n = maintenant(tz), utc = new Date(Date.UTC(n.annee, n.mois - 1, n.jour)), t = jour(n.annee, n.mois, n.jour), ok = def(n.annee, n.mois, n.jour);
-    document.getElementById("date-jour").textContent = fmtDate.format(utc) + " · " + fmtHijri.format(utc);
+    document.getElementById("date-jour").textContent = fmtDate.format(utc) + " · " + hijri(utc);
     // Prochaine priere (le lever du soleil n est pas une priere) : premier instant a venir sur hier, aujourd hui, demain.
     const maint = Date.now(), suite = [-1, 0, 1, 2].flatMap((j) => instants(...decale(utc, j)).map((e) => ({ ...e, j }))).sort((x, y) => x.at - y.at).find((e) => e.at > maint);
     for (const k of ORDRE) {
       const li = document.querySelector(`[data-p="${k}"]`);
       li.querySelector("time").textContent = affiche(t, ok, k);
-      li.toggleAttribute("data-prochaine", k === suite?.k && suite.j === 0); // ligne du jour seulement pour une priere du jour
+      const p = k === suite?.k && suite.j === 0; // ligne du jour seulement pour une priere du jour
+      li.toggleAttribute("data-prochaine", p);
+      if (p) li.setAttribute("aria-current", "time"); else li.removeAttribute("aria-current");
     }
     const nom = document.getElementById("prochaine-nom"), txt = suite ? L.prieres[suite.k] : "—";
     if (nom.textContent !== txt) nom.textContent = txt; // annonce vocale seulement quand la priere change

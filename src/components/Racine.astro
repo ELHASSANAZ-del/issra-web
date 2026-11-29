@@ -6,11 +6,12 @@ const { lang } = Astro.props;
 const t = H[lang];
 const { liste, pays } = villes();
 const grandes = liste.filter((v) => publiee(v, lang)).sort((a, b) => b.pop - a.pop || a.id - b.id).slice(0, 30);
+const n = liste.filter((v) => publiee(v, lang)).length.toLocaleString(t.locale, { useGrouping: lang !== "ar" });
 const tri = pays.filter((p) => paysPublie(p, lang)).sort((a, b) => a.noms[lang].localeCompare(b.noms[lang], t.locale));
 const alternates = [...LANGUES_H.map((l) => ({ lang: l, href: urlRacine(l) })), { lang: "x-default", href: urlRacine("en") }];
 ---
-<BaseHoraires lang={lang} titre={t.titreRacine} description={t.descRacine} alternates={alternates}>
-  <section class="hero"><h1>{t.h1Racine}</h1><p>{t.sousRacine}</p></section>
+<BaseHoraires lang={lang} titre={t.titreRacine(n)} description={t.descRacine(n)} alternates={alternates}>
+  <section class="hero"><h1>{t.h1Racine}</h1><p>{t.sousRacine(n)}</p></section>
   <section class="bloc" aria-labelledby="t-grandes"><h2 id="t-grandes">{t.villesPeuplees}</h2>
     <ul class="liens">{grandes.map((v) => <li><a href={urlVille(v, lang)}>{v.noms[lang]}<small> · {v.pays.noms[lang]}</small></a></li>)}</ul></section>
   <section class="bloc" aria-labelledby="t-pays"><h2 id="t-pays">{t.pays}</h2>

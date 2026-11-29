@@ -48,3 +48,20 @@
 [dir=rtl] .saut{left:auto;right:-9999px}
 [dir=rtl] .saut:focus{right:12px}
 @media (max-width:480px){.entete nav a[aria-current]{display:none}.entete .l{gap:8px;padding-inline:12px}}
+/* Cibles tactiles >= 44 x 44 px (WCAG 2.5.8 renforce) : langues de l en-tete, fil d Ariane, liens de texte. */
+.entete nav a,.fil a{min-width:44px;justify-content:center}
+.tout a,.pied p a{display:inline-flex;align-items:center;min-height:44px}
+/* Sans JavaScript (ou fuseau inconnu du navigateur) : pas de « --:-- » vides, une note ; le tableau annuel reste. */
+.js .sans-js{display:none}
+html:not(.js) .jour>:not(.sans-js),html:not(.js) .mois{display:none}
+html:not(.js) .sans-js{margin:0;padding:16px 20px}
+/* Prochaine priere : barre de debut de ligne en plus de la couleur (jamais la couleur seule). */
+.prieres li[data-prochaine]{box-shadow:inset 4px 0 0 var(--or-b)}
+[dir=rtl] .prieres li[data-prochaine]{box-shadow:inset -4px 0 0 var(--or-b)}
+/* Tableaux larges : premiere colonne figee et ombres de defilement (indice visible qu il reste des colonnes). */
+.defile{background:linear-gradient(to right,var(--carte) 30%,transparent) left/40px 100% no-repeat local,linear-gradient(to left,var(--carte) 30%,transparent) right/40px 100% no-repeat local,radial-gradient(farthest-side at 0 50%,rgba(0,0,0,.28),transparent) left/14px 100% no-repeat scroll,radial-gradient(farthest-side at 100% 50%,rgba(0,0,0,.28),transparent) right/14px 100% no-repeat scroll}
+.defile:focus-visible{outline:3px solid var(--lien);outline-offset:2px}
+.tab tbody th,.tab thead th:first-child{position:sticky;inset-inline-start:0;background:var(--carte);z-index:1}
+.tab tr[aria-current] th{background:color-mix(in srgb,var(--or-h) 22%,var(--carte))}
+/* Grand ecran : nom au-dessus de l heure, « Lever du soleil » sur une ligne. */
+@media (min-width:720px){.prieres li{flex-direction:column;align-items:flex-start;justify-content:center;gap:2px}.prieres li span{white-space:nowrap;font-size:.95rem}}

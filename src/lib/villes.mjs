@@ -7,7 +7,11 @@ import { decalageH } from "./fuseau.mjs";
 
 export const LANGUES_H = ["fr", "ar", "en"];
 export const SEG_H = { fr: "horaires-priere", ar: "mawaqit-al-salat", en: "prayer-times" };
-export const ANNEE_REF = 2027; // tableau annuel statique (1er de chaque mois) : ne change pas a chaque construction
+// Tableau annuel (1er de chaque mois) : annee civile de la construction, l annee suivante des le 1er novembre.
+// Date de construction = SOURCE_DATE_EPOCH si fournie (constructions reproductibles), sinon l horloge.
+// Reconstruction annuelle obligatoire avant le 1er janvier (registre : REPRISE issra-web, echeance 01/11 de chaque annee).
+const BUILD = process.env.SOURCE_DATE_EPOCH ? new Date(+process.env.SOURCE_DATE_EPOCH * 1000) : new Date();
+export const ANNEE_REF = BUILD.getUTCFullYear() + (BUILD.getUTCMonth() >= 10 ? 1 : 0);
 
 // Territoires : nom et rattachement affiches (decision a trancher, voir PLANCHE). Cle = code GeoNames.
 export const TERRITOIRES = {
@@ -51,18 +55,21 @@ export function distanceKm(lat1, lon1, lat2, lon2) {
 // Nom arabe utilisable : uniquement l ecriture arabe (GeoNames range parfois sous « ar » une translitteration latine
 // ou un melange cyrillique/thai/bengali), chiffres, espaces et ponctuation de nom.
 export const arabeSeul = (s) => /^[\p{Script_Extensions=Arabic}0-9\s'’(),.-]+$/u.test(s ?? "") && /\p{Script=Arabic}/u.test(s);
-// Marques bidi et caracteres invisibles retires a la lecture (R6) : U+200B-200F, U+202A-202E, U+2066-2069, U+FEFF.
+// Marques bidi et caracteres invisibles (R6), retires par scripts/villes.mjs a la generation : U+200B-200F, U+202A-202E, U+2066-2069, U+FEFF.
 const PLAGES = [[0x200b, 0x200f], [0x202a, 0x202e], [0x2066, 0x2069], [0xfeff, 0xfeff]];
 export const INVISIBLES = new RegExp("[" + PLAGES.map(([a, b]) => String.fromCharCode(a) + "-" + String.fromCharCode(b)).join("") + "]", "g");
-const net = (s) => (typeof s === "string" ? s.replace(INVISIBLES, "").trim() : s);
 
 let cache;
+// Tableau annuel en minutes (null = « — ») pour comparer deux villes ; ecart = plus grand ecart en minutes.
+const minutes = new Map();
+const tabMin = (v) => minutes.get(v) ?? minutes.set(v, tableauAnnuel({ ...v, pays: { methode: methodePays(v.cc), asr: asrPays(v.cc) } })
+  .flatMap((r) => Object.entries(r).filter(([k]) => k !== "mois").map(([, x]) => (x === "—" ? null : +x.slice(0, 2) * 60 + +x.slice(3))))).get(v);
+const ecartMin = (a, b) => { const A = tabMin(a), B = tabMin(b); let e = 0; for (let i = 0; i < A.length; i++) e = Math.max(e, (A[i] === null) !== (B[i] === null) ? Infinity : A[i] === null ? 0 : Math.abs(A[i] - B[i])); return e; };
 export function villes() {
   if (cache) return cache;
   const d = JSON.parse(readFileSync(join(process.cwd(), "data", "villes.json"), "utf8"));
   const col = Object.fromEntries(d.colonnes.map((c, i) => [c, i]));
-  const liste = d.villes.map((r0) => {
-    const r = r0.map((x, i) => (i === col.a1 && Array.isArray(x) ? x.map(net) : net(x)));
+  const liste = d.villes.map((r) => {
     const cc = VILLE_PAYS[r[col.id]] ?? TERRITOIRES[r[col.cc]]?.cc ?? r[col.cc];
     const a1 = r[col.a1];
     return {
@@ -85,6 +92,16 @@ export function villes() {
       for (const w of proches.get(`${v.cc},${i},${j}`) ?? []) { const m = slug(w.noms.en), d = distanceKm(v.lat, v.lon, w.lat, w.lon); if (((n.startsWith(m) || m.startsWith(n)) && d < 3)) { doublon = true; break; } }
     const mere = n.match(/^([a-z][a-z-]{2,}?)-\d/)?.[1]; // « paris-16-passy » -> « paris »
     if (!doublon && mere) doublon = (parNomEn.get(`${v.cc},${mere}`) ?? []).some((w) => distanceKm(v.lat, v.lon, w.lat, w.lon) < 15);
+    // Meme lieu sous deux noms (« Majuro » / « Delap-Uliga-Djarrit », « Turaif » / « Ţurayf ») : meme pays, meme fuseau et
+    // tableau annuel identique a moins de 12 km, ou a 1 min pres a moins de 2 km (3 km d une ville 10 fois plus peuplee :
+    // quartier, « Tsim Sha Tsui » / « Hong Kong »), d une ville plus peuplee = meme page
+    // (contenu mince evite, scripts/similarite.mjs) ; la plus peuplee reste.
+    for (let i = ci - 2; i <= ci + 2 && !doublon; i++) for (let j = cj - 2; j <= cj + 2 && !doublon; j++)
+      for (const w of proches.get(`${v.cc},${i},${j}`) ?? []) {
+        if (w.tz !== v.tz) continue;
+        const d = distanceKm(v.lat, v.lon, w.lat, w.lon), e = d < 12 ? ecartMin(w, v) : Infinity;
+        if (e === 0 || (e <= 1 && (d < 2 || (d < 3 && w.pop >= 10 * v.pop)))) { doublon = true; break; }
+      }
     if (doublon) continue;
     garde.push(v); (proches.get(cleP(v)) ?? proches.set(cleP(v), []).get(cleP(v))).push(v);
   }

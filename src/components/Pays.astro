@@ -10,9 +10,9 @@ const ld = [{ "@context": "https://schema.org", "@type": "BreadcrumbList", itemL
   { "@type": "ListItem", position: 1, name: t.horaires, item: new URL(urlRacine(lang), Astro.site).href },
   { "@type": "ListItem", position: 2, name: nom, item: new URL(urlPays(p, lang), Astro.site).href } ] }];
 ---
-<BaseHoraires lang={lang} titre={t.titrePays(nom)} description={t.descPays(nom, vs.length.toLocaleString(t.locale))} alternates={alternates} jsonld={ld}>
+<BaseHoraires lang={lang} titre={t.titrePays(nom)} description={t.descPays(nom, vs.length.toLocaleString(t.locale, { useGrouping: lang !== "ar" }), new Intl.PluralRules(t.locale).select(vs.length))} alternates={alternates} jsonld={ld}>
   <nav class="fil" aria-label={t.fil}><a href={urlRacine(lang)}>{t.horaires}</a></nav>
-  <div class="h-tete"><h1>{t.h1Pays(nom)}</h1><p>{t.methodes[p.methode]}</p></div>
+  <div class="h-tete"><h1>{t.h1Pays(nom)}</h1><p>{t.methodeLigne(t.methodes[p.methode])}</p></div>
   <div class="chercher"><input id="q" type="search" inputmode="search" autocomplete="off" placeholder={t.chercherVille} aria-label={t.chercherVille} aria-controls="liste"></div>
   <ul class="liens villes" id="liste">{vs.map((v) => <li><a href={urlVille(v, lang)}>{v.noms[lang]}{v.ext[lang] && <small> · {v.ext[lang]}</small>}</a></li>)}</ul>
   <p class="vide" id="vide" hidden role="status">{t.aucuneVille}</p>
