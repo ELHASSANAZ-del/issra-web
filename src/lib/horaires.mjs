@@ -1,4 +1,4 @@
-// Port JS fidele de PrayerTimes.compute (app Android ISSRA, commit c4a5550, sha256 du fichier dans tests/horaires-app-20villes.json).
+// Port JS fidele de PrayerTimes.compute (app Android Issra, commit c4a5550, sha256 du fichier dans tests/horaires-app-20villes.json).
 // Meme algorithme PrayTimes simplifie : memes resultats que l app (ecart 0 min teste sur 20 villes, 6720 valeurs). Aucune dependance.
 export const METHODES = {
   MWL: { fajr: 18, isha: 17, ishaMin: null },
