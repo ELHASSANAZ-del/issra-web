@@ -43,7 +43,7 @@
 .liens a{display:flex;align-items:center;min-height:44px}
 .liens small{color:var(--texte-2);margin-inline-start:4px}
 .villes{margin-top:12px}
-[dir=rtl] .fil span{transform:scaleX(-1)}
+[dir=rtl] .fil span{display:inline-block;transform:scaleX(-1)}
 @media (max-width:480px){.prieres{grid-template-columns:1fr}.qibla{align-items:flex-start}}
 [dir=rtl] .saut{left:auto;right:-9999px}
 [dir=rtl] .saut:focus{right:12px}
