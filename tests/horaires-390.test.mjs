@@ -37,7 +37,7 @@ test("390 et 360 px : tableau du mois sans colonne hors champ", { timeout: 90000
         assert.ok(Math.min(...m.thead, ...m.sem, ...m.moisAn) >= 12, `${l} ${largeur} px : en-tetes/jours/mois < 12 px`);
         assert.deepEqual(m.lever, [largeur >= 400, largeur >= 400], `${l} ${largeur} px : colonne Lever`);
         // Jour de semaine empile au-dessus du numero : chaque date sur deux lignes regulieres, heures sur une ligne.
-        const h = await page.locator("#mois-corps tr").first().evaluate((tr) => [...tr.children].map((c) => c.getBoundingClientRect().height));
+        const h = await page.locator("#mois-corps tr").first().evaluate((tr) => [...tr.children].filter((c) => getComputedStyle(c).display !== "none").map((c) => c.getBoundingClientRect().height));
         assert.ok(h.every((x) => x === h[0]), `${l} ${largeur} px : hauteurs de cellules ${h}`);
       }
       await page.close();
