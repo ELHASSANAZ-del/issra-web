@@ -30,6 +30,8 @@ test("modele : territoires (EH rattache au Maroc, Jerusalem en Palestine) et met
   assert.equal(JERUSALEM.pays.noms.fr, "Palestine");
   assert.equal(urlVille(PARIS, "fr"), "/issra/fr/horaires-priere/france/paris/");
   assert.equal(urlVille(CASA, "ar"), "/issra/ar/mawaqit-al-salat/morocco/casablanca/");
+  assert.equal(urlVille(trouve(360630), "fr"), "/issra/fr/horaires-priere/egypte/le-caire/");
+  assert.equal(urlVille(trouve(360630), "en"), "/issra/en/prayer-times/egypt/cairo/");
   assert.deepEqual([PARIS.pays.methode, CASA.pays.methode, paysDe.get("PK").asr], ["FRANCE", "MOROCCO", "HANAFI"]);
 });
 

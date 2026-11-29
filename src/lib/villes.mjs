@@ -60,8 +60,8 @@ export function villes() {
       id: r[col.id], cc, lat: r[col.lat], lon: r[col.lon], pop: r[col.pop], tz: r[col.tz],
       noms: { fr: r[col.fr] ?? r[col.nom], ar: r[col.ar] ?? r[col.nom], en: r[col.en] ?? r[col.nom] },
       region: a1 ? { fr: nettoyerRegion(a1[1] ?? a1[0]), ar: nettoyerRegion(a1[2] ?? a1[0]), en: nettoyerRegion(a1[3] ?? a1[0]) } : null,
-      base: slug(r[col.ascii] || r[col.nom]) || String(r[col.id]),
-      regionSlug: a1 ? slug(a1[0]) : "",
+      bases: { fr: slug(r[col.fr] ?? r[col.ascii] ?? r[col.nom]) || slug(r[col.ascii] || r[col.nom]) || String(r[col.id]), en: slug(r[col.en] ?? r[col.ascii] ?? r[col.nom]) || slug(r[col.ascii] || r[col.nom]) || String(r[col.id]) },
+      regionSlugs: a1 ? { fr: slug(a1[1] ?? a1[0]), en: slug(a1[3] ?? a1[0]) } : { fr: "", en: "" },
     };
   });
   // Doublons GeoNames : meme nom a moins de 3 km (« Mandaluyong » / « Mandaluyong City ») ou arrondissement numerote
@@ -80,17 +80,21 @@ export function villes() {
     garde.push(v); (proches.get(cleP(v)) ?? proches.set(cleP(v), []).get(cleP(v))).push(v);
   }
   liste.length = 0; liste.push(...garde.sort((a, b) => a.id - b.id));
-  // Slug unique par pays : nom, puis nom-region, puis nom-id (la plus peuplee garde le nom seul).
+  // Slug unique par pays et par langue : nom, puis nom-region, puis nom-id (la plus peuplee garde le nom seul).
   const parPays = new Map();
   for (const v of liste) (parPays.get(v.cc) ?? parPays.set(v.cc, []).get(v.cc)).push(v);
   for (const vs of parPays.values()) {
     vs.sort((a, b) => b.pop - a.pop || a.id - b.id);
-    const pris = new Set();
-    for (const v of vs) {
-      let s = v.base;
-      if (pris.has(s) && v.regionSlug) s = `${v.base}-${v.regionSlug}`;
-      if (pris.has(s)) s = `${v.base}-${v.id}`;
-      pris.add(s); v.slug = s;
+    for (const l of ["fr", "en"]) {
+      const pris = new Set();
+      for (const v of vs) {
+        const b = v.bases[l], r = v.regionSlugs[l];
+        let s = b;
+        if (pris.has(s) && r) s = `${b}-${r}`;
+        if (pris.has(s)) s = `${b}-${v.id}`;
+        pris.add(s); (v.slugs ??= {})[l] = s;
+      }
+      for (const v of vs) v.slugs.ar = v.slugs.en; // l arabe reprend le slug anglais (comme les pays)
     }
   }
   // Pays : slug par langue (ar reprend le slug anglais), methode, villes.
@@ -134,7 +138,7 @@ export function villes() {
   return cache;
 }
 
-export const urlVille = (v, l) => `/issra/${l}/${SEG_H[l]}/${v.pays.slugs[l]}/${v.slug}/`;
+export const urlVille = (v, l) => `/issra/${l}/${SEG_H[l]}/${v.pays.slugs[l]}/${v.slugs[l]}/`;
 export const urlPays = (p, l) => `/issra/${l}/${SEG_H[l]}/${p.slugs[l]}/`;
 export const urlRacine = (l) => `/issra/${l}/${SEG_H[l]}/`;
 

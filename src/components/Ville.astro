@@ -11,7 +11,7 @@ const q = qibla(v.lat, v.lon), km = Math.round(distanceKm(v.lat, v.lon, 21.4225,
 const alternates = [...LANGUES_H.map((l) => ({ lang: l, href: urlVille(v, l) })), { lang: "x-default", href: urlVille(v, "en") }];
 const annuel = tableauAnnuel(v);
 const moisNom = new Intl.DateTimeFormat(t.locale, { month: "long", timeZone: "UTC" });
-const sous = [region && region !== nom ? region : null, pays].filter(Boolean).join(", ");
+const sous = [region && region !== nom ? region : null, pays].filter(Boolean).join(lang === "ar" ? "، " : ", ");
 const coords = `${Math.abs(v.lat).toLocaleString(t.locale, { maximumFractionDigits: 4 })}° ${v.lat >= 0 ? "N" : "S"}, ${Math.abs(v.lon).toLocaleString(t.locale, { maximumFractionDigits: 4 })}° ${v.lon >= 0 ? "E" : "W"}`;
 const L = { locale: t.locale, dans: t.dans, prieres: t.prieres };
 const ld = [

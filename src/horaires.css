@@ -45,3 +45,6 @@
 .villes{margin-top:12px}
 [dir=rtl] .fil span{transform:scaleX(-1)}
 @media (max-width:480px){.prieres{grid-template-columns:1fr}.qibla{align-items:flex-start}}
+[dir=rtl] .saut{left:auto;right:-9999px}
+[dir=rtl] .saut:focus{right:12px}
+@media (max-width:480px){.entete nav a[aria-current]{display:none}.entete .l{gap:8px;padding-inline:12px}}

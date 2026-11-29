@@ -2,6 +2,7 @@
 // Les noms de priere suivent l usage de chaque langue (Fajr, Dhuhr... en FR/EN comme les leaders).
 export const DIR = { fr: "ltr", ar: "rtl", en: "ltr" };
 export const NOM_LANGUE = { fr: "Français", ar: "العربية", en: "English" };
+export const COURT_LANGUE = { fr: "FR", ar: "عربي", en: "EN" };
 export const PRIERES = ["fajr", "lever", "dhuhr", "asr", "maghrib", "isha"];
 
 export const H = {

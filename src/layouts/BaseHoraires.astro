@@ -4,7 +4,7 @@
 // Base.astro reste inchange pour garder les pages Coran identiques octet pour octet (O60).
 import hcssUrl from "../horaires.css?url";
 import { STORE } from "../i18n.mjs";
-import { H, DIR, NOM_LANGUE, } from "../i18n-horaires.mjs";
+import { H, DIR, NOM_LANGUE, COURT_LANGUE } from "../i18n-horaires.mjs";
 import { LANGUES_H, urlRacine } from "../lib/villes.mjs";
 const { lang, titre, description, alternates, jsonld = [] } = Astro.props;
 const t = H[lang];
@@ -35,7 +35,7 @@ const coran = { fr: "/issra/fr/coran/", en: "/issra/en/quran/" }[lang];
   <nav aria-label={t.horaires}>
     {coran && <a href={coran}>{t.coran}</a>}
     <a href={urlRacine(lang)} aria-current="page">{t.horaires}</a>
-    {LANGUES_H.filter((l) => l !== lang).map((l) => { const h = alternates.find((a) => a.lang === l)?.href; return h && <a class="l2" href={h} hreflang={l} lang={l}>{NOM_LANGUE[l]}</a>; })}
+    {LANGUES_H.filter((l) => l !== lang).map((l) => { const h = alternates.find((a) => a.lang === l)?.href; return h && <a class="l2" href={h} hreflang={l} lang={l}>{COURT_LANGUE[l]}<span class="sr"> – {NOM_LANGUE[l]}</span></a>; })}
   </nav>
 </div></header>
 <main id="contenu"><slot /></main>
