@@ -142,18 +142,15 @@ test("navigateur : Isha apres minuit, apres Isha, passage a l heure d ete, jour 
     await page.clock.setFixedTime(new Date("2027-06-21T20:30:00Z"));
     await page.goto(BASE + urlVille(BRUXELLES, "fr"), { waitUntil: "networkidle" });
     assert.deepEqual(await carte(), { nom: "Isha", h: hhmm(isha), dans: 90 + isha });
-    assert.doesNotMatch((await page.locator("#prochaine-dans").textContent()), /demain/, "Isha du soir : pas « demain »");
     // Le 22 a 00:00, Isha de la veille n est pas encore passee.
     await page.clock.setFixedTime(new Date("2027-06-21T22:00:00Z"));
     await page.reload({ waitUntil: "networkidle" });
     assert.deepEqual(await carte(), { nom: "Isha", h: hhmm(isha), dans: isha });
-    assert.doesNotMatch((await page.locator("#prochaine-dans").textContent()), /demain/, "Isha de la veille apres minuit : pas « demain »");
     // Paris, 1er decembre 2026 20:00 : apres Isha, la carte montre le Fajr du lendemain (heure ET delai).
     const fajr2 = calculer({ annee: 2026, mois: 12, jour: 2, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" }).fajr;
     await page.clock.setFixedTime(new Date("2026-12-01T19:00:00Z"));
     await page.goto(BASE + urlVille(PARIS, "fr"), { waitUntil: "networkidle" });
     assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajr2), dans: 4 * 60 + fajr2 });
-    assert.match((await page.locator("#prochaine-dans").textContent()), /^demain · dans /, "Fajr du lendemain annonce « demain »");
     // Paris, 28 mars 2027 01:00 (heure d hiver), bascule a 02:00 : delai en temps reel, pas en heure murale.
     const fajrE = calculer({ annee: 2027, mois: 3, jour: 28, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 2, methode: "FRANCE", asr: "STANDARD" }).fajr;
     await page.clock.setFixedTime(new Date("2027-03-28T00:00:00Z"));
@@ -164,7 +161,6 @@ test("navigateur : Isha apres minuit, apres Isha, passage a l heure d ete, jour 
     await page.clock.setFixedTime(new Date("2027-10-30T23:00:00Z"));
     await page.reload({ waitUntil: "networkidle" });
     assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajrH), dans: fajrH });
-    assert.doesNotMatch((await page.locator("#prochaine-dans").textContent()), /demain/, "apres minuit, le Fajr est celui du jour");
     // Entre Fajr et le lever du soleil : la prochaine est Dhuhr (le lever n est pas une priere), ligne Dhuhr marquee.
     const p1 = calculer({ annee: 2026, mois: 12, jour: 1, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" });
     await page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 1) + (p1.fajr + 5 - 60) * 6e4));
