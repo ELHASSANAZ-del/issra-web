@@ -6,17 +6,17 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 
-export const MAJ = /(?<![\w-])ISSRA(?![\w-])/;
+export const MAJ = /(?<![\w-])ISSRA(?![A-Z0-9_])/;
 
 const fichiers = (d) => readdirSync(d).flatMap((n) => { const p = join(d, n); return statSync(p).isDirectory() ? fichiers(p) : [p]; });
 
 test("graphie : motif detecte « ISSRA », ignore Issra et les identifiants", () => {
-  for (const s of ["| ISSRA", "تطبيق ISSRA.", "ISSRA est", ">ISSRA<", "\"ISSRA\""]) assert.ok(MAJ.test(s), s);
+  for (const s of ["| ISSRA", "تطبيق ISSRA.", "ISSRA est", ">ISSRA<", "\"ISSRA\"", "ISSRA-web", "ISSRAs", "ISSRA."]) assert.ok(MAJ.test(s), s);
   for (const s of ["| Issra", "ISSRA_PALIER", "LICENCES-ISSRA.csv", "issra", "/issra/"]) assert.ok(!MAJ.test(s), s);
 });
 
-test("graphie : aucun « ISSRA » dans src/ et public/ (textes servis)", () => {
-  const fautifs = [...fichiers("src"), ...fichiers("public")].filter((f) => /\.(astro|mjs|js|css|json|html|webmanifest|txt)$/.test(f))
+test("graphie : aucun « ISSRA » dans src/, public/ et data/ (textes servis)", () => {
+  const fautifs = [...fichiers("src"), ...fichiers("public"), ...fichiers("data").filter((f) => !f.includes("/coran/"))].filter((f) => /\.(astro|mjs|js|css|json|html|webmanifest|txt)$/.test(f))
     .flatMap((f) => readFileSync(f, "utf8").split("\n").map((l, i) => [f, i + 1, l]).filter(([, , l]) => MAJ.test(l)).map(([f, n]) => `${f}:${n}`));
   assert.deepEqual(fautifs, []);
 });

@@ -154,6 +154,15 @@ test("navigateur : Isha apres minuit, apres Isha, passage a l heure d ete, jour 
     await page.goto(BASE + urlVille(PARIS, "fr"), { waitUntil: "networkidle" });
     assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajr2), dans: 4 * 60 + fajr2 });
     assert.match((await page.locator("#prochaine-dans").textContent()), /^demain · dans /, "Fajr du lendemain annonce « demain »");
+    // Bord de minuit (Paris, UTC+1) : 23:59 le 1er = « demain » ; 00:01 le 2 = Fajr du jour, sans « demain ».
+    await page.clock.setFixedTime(new Date("2026-12-01T22:59:00Z"));
+    await page.reload({ waitUntil: "networkidle" });
+    assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajr2), dans: 1 + fajr2 });
+    assert.match((await page.locator("#prochaine-dans").textContent()), /^demain · dans /, "23:59 : « demain »");
+    await page.clock.setFixedTime(new Date("2026-12-01T23:01:00Z"));
+    await page.reload({ waitUntil: "networkidle" });
+    assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajr2), dans: fajr2 - 1 });
+    assert.doesNotMatch((await page.locator("#prochaine-dans").textContent()), /demain/, "00:01 : pas « demain »");
     // Paris, 28 mars 2027 01:00 (heure d hiver), bascule a 02:00 : delai en temps reel, pas en heure murale.
     const fajrE = calculer({ annee: 2027, mois: 3, jour: 28, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 2, methode: "FRANCE", asr: "STANDARD" }).fajr;
     await page.clock.setFixedTime(new Date("2027-03-28T00:00:00Z"));
