@@ -1,6 +1,6 @@
 // Page ville : horaires du jour, prochaine priere, mois en cours. Calcul local (meme moteur que l app), aucun appel reseau.
 // Reglages (methode, Asr) gardes dans localStorage seulement si l utilisateur les change ; aucun cookie.
-import { calculer, hhmm } from "../lib/horaires.mjs";
+import { calculer, definis, hhmm } from "../lib/horaires.mjs";
 import { decalageH, maintenant } from "../lib/fuseau.mjs";
 
 const racine = document.querySelector("[data-ville]");
@@ -20,30 +20,45 @@ if (racine) {
   const fmtMois = new Intl.DateTimeFormat(L.locale, { month: "long", year: "numeric", timeZone: "UTC" });
   const duree = (min) => { const h = Math.floor(min / 60), mn = min % 60; return (h ? new Intl.NumberFormat(L.locale, { style: "unit", unit: "hour" }).format(h) + " " : "") + new Intl.NumberFormat(L.locale, { style: "unit", unit: "minute" }).format(mn); };
 
+  const def = (y, mo, d) => definis({ annee: y, mois: mo, jour: d, lat: +lat, asr: selA.value });
+  const affiche = (t, ok, k) => (ok[k] ? hhmm(t[k]) : "—");
+  // Prieres d un jour sur une ligne de temps continue (instants UTC) : Fajr et lever avant Dhuhr, Asr..Isha apres
+  // (Isha apres minuit reste la priere du soir, jamais confondue avec la nuit precedente).
+  function instants(y, mo, d) {
+    const t = jour(y, mo, d), ok = def(y, mo, d), base = Date.UTC(y, mo - 1, d) - decalageH(tz, y, mo, d) * 36e5;
+    return ORDRE.filter((k) => k !== "lever" && ok[k]).map((k) => {
+      let mn = t[k];
+      if ((k === "fajr") && mn > t.dhuhr) mn -= 1440;
+      if (k !== "fajr" && k !== "dhuhr" && mn < t.dhuhr) mn += 1440;
+      return { k, mn, at: base + mn * 6e4 };
+    });
+  }
+  const decale = (utc, j) => { const x = new Date(utc.getTime() + j * 864e5); return [x.getUTCFullYear(), x.getUTCMonth() + 1, x.getUTCDate()]; };
+
   function rendre() {
-    const n = maintenant(tz), t = jour(n.annee, n.mois, n.jour), utc = new Date(Date.UTC(n.annee, n.mois - 1, n.jour));
+    const n = maintenant(tz), utc = new Date(Date.UTC(n.annee, n.mois - 1, n.jour)), t = jour(n.annee, n.mois, n.jour), ok = def(n.annee, n.mois, n.jour);
     document.getElementById("date-jour").textContent = fmtDate.format(utc) + " · " + fmtHijri.format(utc);
-    // Prochaine priere (le lever du soleil n est pas une priere) ; apres Isha : Fajr de demain.
-    let prochaine = ORDRE.find((k) => k !== "lever" && t[k] > n.minutes), ecart;
-    if (prochaine) ecart = t[prochaine] - n.minutes;
-    else { const d = new Date(utc.getTime() + 864e5); prochaine = "fajr"; ecart = jour(d.getUTCFullYear(), d.getUTCMonth() + 1, d.getUTCDate()).fajr + 1440 - n.minutes; }
+    // Prochaine priere (le lever du soleil n est pas une priere) : premier instant a venir sur hier, aujourd hui, demain.
+    const maint = Date.now(), suite = [-1, 0, 1, 2].flatMap((j) => instants(...decale(utc, j))).sort((x, y) => x.at - y.at).find((e) => e.at > maint);
     for (const k of ORDRE) {
       const li = document.querySelector(`[data-p="${k}"]`);
-      li.querySelector("time").textContent = hhmm(t[k]);
-      li.toggleAttribute("data-prochaine", k === prochaine);
+      li.querySelector("time").textContent = affiche(t, ok, k);
+      li.toggleAttribute("data-prochaine", k === suite?.k);
     }
-    document.getElementById("prochaine-nom").textContent = L.prieres[prochaine];
-    document.getElementById("prochaine-heure").textContent = hhmm(t[prochaine] ?? 0);
-    document.getElementById("prochaine-dans").textContent = L.dans + " " + duree(ecart);
+    const nom = document.getElementById("prochaine-nom"), txt = suite ? L.prieres[suite.k] : "—";
+    if (nom.textContent !== txt) nom.textContent = txt; // annonce vocale seulement quand la priere change
+    document.getElementById("prochaine-heure").textContent = suite ? hhmm(((suite.mn % 1440) + 1440) % 1440) : "--:--";
+    document.getElementById("prochaine-dans").textContent = suite ? L.dans + " " + duree(Math.ceil((suite.at - maint) / 6e4)) : "";
+    document.getElementById("polaire").hidden = ORDRE.every((k) => ok[k]);
     // Mois en cours, jour courant marque.
     const nb = new Date(Date.UTC(n.annee, n.mois, 0)).getUTCDate(), corps = document.getElementById("mois-corps");
     document.getElementById("mois-titre").textContent = fmtMois.format(utc);
     const lignes = [];
     for (let d = 1; d <= nb; d++) {
-      const x = jour(n.annee, n.mois, d), tr = document.createElement("tr");
+      const x = jour(n.annee, n.mois, d), xo = def(n.annee, n.mois, d), tr = document.createElement("tr");
       if (d === n.jour) tr.setAttribute("aria-current", "date");
       const th = document.createElement("th"); th.scope = "row"; th.textContent = fmtJour.format(new Date(Date.UTC(n.annee, n.mois - 1, d))); tr.append(th);
-      for (const k of ORDRE) { const td = document.createElement("td"); td.textContent = hhmm(x[k]); tr.append(td); }
+      for (const k of ORDRE) { const td = document.createElement("td"); td.textContent = affiche(x, xo, k); tr.append(td); }
       lignes.push(tr);
     }
     corps.replaceChildren(...lignes);

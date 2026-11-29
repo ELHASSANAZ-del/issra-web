@@ -9,8 +9,11 @@ const port = +(process.argv[2] || 4391);
 const actuelle = process.argv.includes("--csp-actuelle");
 const DIST = join(process.cwd(), "dist");
 const CSP = "default-src 'self'; img-src 'self' data:; style-src 'unsafe-inline'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
-// /issra/** : 'self' pour les feuilles et scripts externes mis en cache des pages horaires (96 000 pages) ; regle jumelle dans ihy-site firebase.json.
-export const CSP_ISSRA = CSP.replace("style-src 'unsafe-inline'; script-src 'unsafe-inline';", "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; worker-src 'self';");
+// /issra/** : worker-src 'self' (service worker). Pages horaires seulement : 'self' en plus pour leurs feuilles et scripts
+// externes mis en cache (~73 000 pages) ; les pages Coran gardent la CSP stricte. Regles jumelles dans ihy-site firebase.json.
+export const CSP_ISSRA = CSP.replace("script-src 'unsafe-inline';", "script-src 'unsafe-inline'; worker-src 'self';");
+export const CSP_HORAIRES = CSP.replace("style-src 'unsafe-inline'; script-src 'unsafe-inline';", "style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; worker-src 'self';");
+export const HORAIRES = /^\/issra\/(fr\/horaires-priere|ar\/mawaqit-al-salat|en\/prayer-times)\//;
 const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".woff2": "font/woff2", ".xml": "application/xml", ".txt": "text/plain; charset=utf-8", ".css": "text/css" };
 
 createServer(async (req, res) => {
@@ -23,7 +26,7 @@ createServer(async (req, res) => {
     const corps = await readFile(f);
     res.writeHead(200, {
       "Content-Type": TYPES[extname(f)] || "application/octet-stream",
-      "Content-Security-Policy": !actuelle && p.startsWith("/issra/") ? CSP_ISSRA : CSP,
+      "Content-Security-Policy": actuelle ? CSP : HORAIRES.test(p) ? CSP_HORAIRES : p.startsWith("/issra/") ? CSP_ISSRA : CSP,
       "X-Content-Type-Options": "nosniff",
       "Referrer-Policy": "strict-origin-when-cross-origin",
     });

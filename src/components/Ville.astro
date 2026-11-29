@@ -2,14 +2,15 @@
 import BaseHoraires from "../layouts/BaseHoraires.astro";
 import { H, PRIERES } from "../i18n-horaires.mjs";
 import { METHODES } from "../lib/horaires.mjs";
-import { LANGUES_H, ANNEE_REF, urlVille, urlPays, urlRacine, qibla, distanceKm, tableauAnnuel } from "../lib/villes.mjs";
+import { LANGUES_H, ANNEE_REF, urlVille, urlPays, urlRacine, qibla, distanceKm, tableauAnnuel, publiee } from "../lib/villes.mjs";
 const { lang, v } = Astro.props;
 const t = H[lang];
 const nom = v.noms[lang], pays = v.pays.noms[lang], region = v.region?.[lang];
 const ext = v.ext[lang];
 const q = qibla(v.lat, v.lon), km = Math.round(distanceKm(v.lat, v.lon, 21.4225, 39.8262));
-const alternates = [...LANGUES_H.map((l) => ({ lang: l, href: urlVille(v, l) })), { lang: "x-default", href: urlVille(v, "en") }];
+const alternates = [...LANGUES_H.filter((l) => publiee(v, l)).map((l) => ({ lang: l, href: urlVille(v, l) })), { lang: "x-default", href: urlVille(v, "en") }];
 const annuel = tableauAnnuel(v);
+const voisines = v.voisines.filter((w) => publiee(w, lang));
 const moisNom = new Intl.DateTimeFormat(t.locale, { month: "long", timeZone: "UTC" });
 const sous = [region && region !== nom ? region : null, pays].filter(Boolean).join(lang === "ar" ? "، " : ", ");
 const coords = `${Math.abs(v.lat).toLocaleString(t.locale, { maximumFractionDigits: 4 })}° ${v.lat >= 0 ? "N" : "S"}, ${Math.abs(v.lon).toLocaleString(t.locale, { maximumFractionDigits: 4 })}° ${v.lon >= 0 ? "E" : "W"}`;
@@ -29,9 +30,9 @@ const ld = [
     <p>{sous}</p>
   </div>
   <section class="jour" data-ville data-lat={v.lat} data-lon={v.lon} data-tz={v.tz} data-m={v.pays.methode} data-a={v.pays.asr} data-lang={lang} data-l={JSON.stringify(L)} aria-busy="true" aria-labelledby="t-jour">
-    <div class="prochaine" aria-live="polite">
+    <div class="prochaine">
       <span class="pe">{t.prochaine}</span>
-      <b id="prochaine-nom">&nbsp;</b>
+      <b id="prochaine-nom" aria-live="polite">&nbsp;</b>
       <span class="ph"><time id="prochaine-heure">--:--</time> <span id="prochaine-dans"></span></span>
     </div>
     <h2 id="t-jour" class="sr">{t.aujourdhui}</h2>
@@ -39,6 +40,7 @@ const ld = [
     <ol class="prieres">
       {PRIERES.map((k) => <li data-p={k}><span>{t.prieres[k]}</span><time>--:--</time></li>)}
     </ol>
+    <p class="note polaire" id="polaire" hidden>{t.polaire}</p>
     <noscript><p class="note">{t.sansJs}</p></noscript>
     <div class="reglages">
       <label>{t.methode}<select id="methode">{Object.keys(METHODES).map((k) => <option value={k} selected={k === v.pays.methode}>{t.methodes[k]}</option>)}</select></label>
@@ -59,6 +61,7 @@ const ld = [
   <section class="bloc" aria-labelledby="t-an">
     <h2 id="t-an">{t.annuel(ANNEE_REF)}</h2>
     <p class="note">{t.annuelNote}</p>
+    {annuel.some((r) => PRIERES.some((k) => r[k] === "—")) && <p class="note">{t.polaire}</p>}
     <div class="defile"><table class="tab"><thead><tr><th scope="col">{t.mois}</th>{PRIERES.map((k) => <th scope="col">{t.prieres[k]}</th>)}</tr></thead>
     <tbody>{annuel.map((r) => <tr><th scope="row">{moisNom.format(new Date(Date.UTC(ANNEE_REF, r.mois - 1, 1)))}</th>{PRIERES.map((k) => <td>{r[k]}</td>)}</tr>)}</tbody></table></div>
   </section>
@@ -72,9 +75,9 @@ const ld = [
     </dl>
   </section>
 
-  {v.voisines.length > 0 && <section class="bloc" aria-labelledby="t-proches">
+  {voisines.length > 0 && <section class="bloc" aria-labelledby="t-proches">
     <h2 id="t-proches">{t.proches}</h2>
-    <ul class="liens">{v.voisines.map((w) => <li><a href={urlVille(w, lang)}>{w.noms[lang]}</a></li>)}</ul>
+    <ul class="liens">{voisines.map((w) => <li><a href={urlVille(w, lang)}>{w.noms[lang]}</a></li>)}</ul>
     <p><a href={urlPays(v.pays, lang)}>{t.toutesVilles(pays)}</a></p>
   </section>}
   <script>import "../scripts/horaires-page.mjs";</script>

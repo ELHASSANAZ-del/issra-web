@@ -4,7 +4,7 @@ import { readFileSync, writeFileSync, readdirSync, statSync, existsSync } from "
 import { join, relative } from "node:path";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { villes } from "../src/lib/villes.mjs";
+import { villes, publiee, paysPublie } from "../src/lib/villes.mjs";
 
 const RACINE = new URL("..", import.meta.url).pathname;
 const DIST = join(RACINE, "dist");
@@ -65,8 +65,9 @@ for (let i = 0; i < urls.length; i += TRANCHE) tranches.push(urls.slice(i, i + T
 tranches.forEach((t, i) => writeFileSync(join(SITE, `sitemap-${i + 1}.xml`), `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${t.map((u) => `<url><loc>${u}</loc></url>`).join("\n")}\n</urlset>\n`));
 writeFileSync(join(SITE, "sitemap.xml"), `<?xml version="1.0" encoding="UTF-8"?>\n<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${tranches.map((_, i) => `<sitemap><loc>${BASE}/issra/sitemap-${i + 1}.xml</loc></sitemap>`).join("\n")}\n</sitemapindex>\n`);
 
-// Attendu : 2 x 115 pages Coran + 3 langues x (racine + pays + villes) horaires.
-const { liste: lv, pays: lp } = villes(), attendu = 2 * 115 + 3 * (1 + lp.length + lv.length);
+// Attendu : 2 x 115 pages Coran + 3 langues x (racine + pays + villes) horaires (arabe : seulement les villes a nom arabe).
+const { liste: lv, pays: lp } = villes(), nb = (l) => 1 + lp.filter((p) => paysPublie(p, l)).length + lv.filter((v) => publiee(v, l)).length;
+const attendu = 2 * 115 + nb("fr") + nb("ar") + nb("en");
 if (pages.length !== attendu) erreurs.push(`nombre de pages ${pages.length}, attendu ${attendu}`);
 if (erreurs.length) { console.error(erreurs.slice(0, 40).join("\n")); console.error(`ECHEC : ${erreurs.length} defaut(s)`); process.exit(1); }
 console.log(`check ok : ${pages.length} pages, ${fichiers.length + tranches.length + 1} fichiers, liens et hreflang coherents`);

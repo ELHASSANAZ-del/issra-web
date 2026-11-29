@@ -1,12 +1,12 @@
 ---
 import BaseHoraires from "../layouts/BaseHoraires.astro";
 import { H } from "../i18n-horaires.mjs";
-import { LANGUES_H, urlVille, urlPays, urlRacine, villes } from "../lib/villes.mjs";
+import { LANGUES_H, urlVille, urlPays, urlRacine, villes, publiee, paysPublie } from "../lib/villes.mjs";
 const { lang } = Astro.props;
 const t = H[lang];
 const { liste, pays } = villes();
-const grandes = [...liste].sort((a, b) => b.pop - a.pop || a.id - b.id).slice(0, 30);
-const tri = [...pays].sort((a, b) => a.noms[lang].localeCompare(b.noms[lang], t.locale));
+const grandes = liste.filter((v) => publiee(v, lang)).sort((a, b) => b.pop - a.pop || a.id - b.id).slice(0, 30);
+const tri = pays.filter((p) => paysPublie(p, lang)).sort((a, b) => a.noms[lang].localeCompare(b.noms[lang], t.locale));
 const alternates = [...LANGUES_H.map((l) => ({ lang: l, href: urlRacine(l) })), { lang: "x-default", href: urlRacine("en") }];
 ---
 <BaseHoraires lang={lang} titre={t.titreRacine} description={t.descRacine} alternates={alternates}>

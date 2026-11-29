@@ -2,7 +2,7 @@
 // Tout est deterministe (meme entree -> meme sortie) : aucune date courante, aucun appel reseau.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { calculer, hhmm } from "./horaires.mjs";
+import { calculer, definis, hhmm } from "./horaires.mjs";
 import { decalageH } from "./fuseau.mjs";
 
 export const LANGUES_H = ["fr", "ar", "en"];
@@ -29,7 +29,7 @@ export const methodePays = (cc) => METHODE_PAYS[cc] ?? "MWL";
 const HANAFI = new Set(["PK", "IN", "BD", "AF", "TR", "AZ", "KZ", "UZ", "TM", "TJ", "KG", "BA", "AL", "XK", "MK"]);
 export const asrPays = (cc) => (HANAFI.has(cc) ? "HANAFI" : "STANDARD");
 
-export const slug = (s) => s.normalize("NFKD").replace(/[̀-ͯ]/g, "").replace(/ß/g, "ss").replace(/[æ]/g, "ae").replace(/[øØ]/g, "o").replace(/[łŁ]/g, "l").replace(/[đĐ]/g, "d").replace(/ı/g, "i").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+export const slug = (s) => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss").replace(/[æ]/g, "ae").replace(/[øØ]/g, "o").replace(/[łŁ]/g, "l").replace(/[đĐ]/g, "d").replace(/ı/g, "i").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
 const NOMS_PAYS = Object.fromEntries(LANGUES_H.map((l) => [l, new Intl.DisplayNames([l], { type: "region" })]));
 export const nomPays = (cc, l) => TERRITOIRES[cc]?.noms?.[l] ?? NOMS_PAYS[l].of(cc);
@@ -48,6 +48,9 @@ export function distanceKm(lat1, lon1, lat2, lon2) {
   return 6371 * 2 * Math.asin(Math.sqrt(a));
 }
 
+// Nom arabe utilisable : ecriture arabe, sans lettre latine (GeoNames range parfois une translitteration sous « ar »).
+const arabeSeul = (s) => /[\u0600-\u06ff]/.test(s ?? "") && !/[A-Za-z\u00c0-\u024f\u1e00-\u1eff]/.test(s);
+
 let cache;
 export function villes() {
   if (cache) return cache;
@@ -57,9 +60,9 @@ export function villes() {
     const cc = VILLE_PAYS[r[col.id]] ?? TERRITOIRES[r[col.cc]]?.cc ?? r[col.cc];
     const a1 = r[col.a1];
     return {
-      id: r[col.id], cc, lat: r[col.lat], lon: r[col.lon], pop: r[col.pop], tz: r[col.tz],
+      id: r[col.id], cc, lat: r[col.lat], lon: r[col.lon], pop: r[col.pop], tz: r[col.tz], arabe: arabeSeul(r[col.ar]),
       noms: { fr: r[col.fr] ?? r[col.nom], ar: r[col.ar] ?? r[col.nom], en: r[col.en] ?? r[col.nom] },
-      region: a1 ? { fr: nettoyerRegion(a1[1] ?? a1[0]), ar: nettoyerRegion(a1[2] ?? a1[0]), en: nettoyerRegion(a1[3] ?? a1[0]) } : null,
+      region: a1 ? { fr: nettoyerRegion(a1[1] ?? a1[0]), ar: arabeSeul(a1[2]) ? nettoyerRegion(a1[2]) : null, en: nettoyerRegion(a1[3] ?? a1[0]) } : null,
       bases: { fr: slug(r[col.fr] ?? r[col.ascii] ?? r[col.nom]) || slug(r[col.ascii] || r[col.nom]) || String(r[col.id]), en: slug(r[col.en] ?? r[col.ascii] ?? r[col.nom]) || slug(r[col.ascii] || r[col.nom]) || String(r[col.id]) },
       regionSlugs: a1 ? { fr: slug(a1[1] ?? a1[0]), en: slug(a1[3] ?? a1[0]) } : { fr: "", en: "" },
     };
@@ -138,6 +141,11 @@ export function villes() {
   return cache;
 }
 
+// Publication par langue : une page arabe n existe que si GeoNames donne le nom arabe de la ville (aucun titre en lettres latines).
+export const publiee = (v, l) => l !== "ar" || v.arabe;
+export const villesDe = (p, l) => p.villes.filter((v) => publiee(v, l));
+export const paysPublie = (p, l) => villesDe(p, l).length > 0;
+
 export const urlVille = (v, l) => `/issra/${l}/${SEG_H[l]}/${v.pays.slugs[l]}/${v.slugs[l]}/`;
 export const urlPays = (p, l) => `/issra/${l}/${SEG_H[l]}/${p.slugs[l]}/`;
 export const urlRacine = (l) => `/issra/${l}/${SEG_H[l]}/`;
@@ -146,6 +154,7 @@ export const urlRacine = (l) => `/issra/${l}/${SEG_H[l]}/`;
 export function tableauAnnuel(v) {
   return Array.from({ length: 12 }, (_, i) => {
     const t = calculer({ annee: ANNEE_REF, mois: i + 1, jour: 1, lat: v.lat, lon: v.lon, tzOffsetHours: decalageH(v.tz, ANNEE_REF, i + 1, 1), methode: v.pays.methode, asr: v.pays.asr });
-    return { mois: i + 1, ...Object.fromEntries(Object.entries(t).map(([k, m]) => [k, hhmm(m)])) };
+    const ok = definis({ annee: ANNEE_REF, mois: i + 1, jour: 1, lat: v.lat, asr: v.pays.asr });
+    return { mois: i + 1, ...Object.fromEntries(Object.entries(t).map(([k, m]) => [k, ok[k] ? hhmm(m) : "—"])) };
   });
 }

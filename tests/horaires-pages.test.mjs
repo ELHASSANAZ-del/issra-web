@@ -4,13 +4,16 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { chromium } from "playwright";
-import { villes, urlVille, urlPays, LANGUES_H, tableauAnnuel } from "../src/lib/villes.mjs";
-import { calculer, hhmm } from "../src/lib/horaires.mjs";
+import { villes, urlVille, urlPays, LANGUES_H, tableauAnnuel, publiee, paysPublie } from "../src/lib/villes.mjs";
+import { calculer, definis, hhmm } from "../src/lib/horaires.mjs";
 
 const BASE = process.env.ISSRA_URL || "http://localhost:4391";
 const { liste, pays, paysDe } = villes();
 const trouve = (id) => liste.find((v) => v.id === id);
 const PARIS = trouve(2988507), CASA = trouve(2553604), JERUSALEM = trouve(281184), LAAYOUNE = trouve(2462881);
+const BRUXELLES = trouve(2800866), MOURMANSK = trouve(524305), PROTARAS = trouve(18918);
+const chiffres = (s) => (s.match(/\d+/g) ?? []).map(Number);
+const dansMin = (s) => { const c = chiffres(s); return c.length === 2 ? c[0] * 60 + c[1] : c[0]; };
 
 test("modele : URL uniques par langue, pays uniques, voisines du meme pays", () => {
   for (const l of LANGUES_H) {
@@ -95,4 +98,69 @@ test("licence GeoNames : registre et empreintes des fichiers bruts = ceux de dat
   assert.deepEqual(S.fichiers, V.fichiers);
   assert.equal(V.licence, "CC BY 4.0");
   assert.match(readFileSync("data/LICENCES-ISSRA.csv", "utf8"), /^villes\.json,villes,GeoNames[^\n]*CC BY 4\.0[^\n]*,oui,autorise,/m);
+});
+
+test("arabe : page publiee seulement si le nom arabe existe (aucun titre en lettres latines), hreflang coherent", () => {
+  const ar = liste.filter((v) => publiee(v, "ar"));
+  assert.ok(ar.length > 8000 && ar.length < liste.length, `${ar.length} pages arabes`);
+  for (const v of ar) assert.doesNotMatch(v.noms.ar, /[A-Za-z\u00c0-\u024f\u1e00-\u1eff]/, `${v.id} ${v.noms.ar}`);
+  for (const v of ar) if (v.region?.ar) assert.doesNotMatch(v.region.ar, /[A-Za-z\u00c0-\u024f\u1e00-\u1eff]/, `region ${v.id}`);
+  assert.equal(publiee(PROTARAS, "ar"), false);
+  const f = "dist" + urlVille(PROTARAS, "fr") + "index.html";
+  if (!existsSync(f)) return assert.fail("construction absente : npm run build");
+  const h = readFileSync(f, "utf8");
+  assert.doesNotMatch(h, /hreflang="ar"/, "pas d alternate arabe vers une page absente");
+  assert.equal(existsSync("dist" + urlVille(PROTARAS, "ar") + "index.html"), false);
+  const hAr = readFileSync("dist" + urlVille(CASA, "ar") + "index.html", "utf8");
+  for (const m of hAr.matchAll(/<h1>([^<]*)<\/h1>|<title>([^<]*)<\/title>/g)) assert.doesNotMatch((m[1] ?? m[2]).replace(/\bISSRA\b/g, ""), /[A-Za-z]{3}/, "titre arabe (hors marque)");
+  for (const m of hAr.matchAll(/<ul class="liens">([\s\S]*?)<\/ul>/g)) assert.doesNotMatch(m[1].replace(/<[^>]+>/g, ""), /[A-Za-z]{3}/, "voisines en arabe");
+  assert.ok(paysPublie(paysDe.get("MA"), "ar"));
+});
+
+test("polaire : jour sans lever ni coucher = « — » et note, jamais une heure absurde", () => {
+  const ok = definis({ annee: 2027, mois: 6, jour: 1, lat: MOURMANSK.lat });
+  assert.deepEqual([ok.fajr, ok.lever, ok.dhuhr, ok.maghrib, ok.isha], [false, false, true, false, false]);
+  const juin = tableauAnnuel(MOURMANSK)[5];
+  assert.deepEqual([juin.fajr, juin.lever, juin.maghrib, juin.isha], ["—", "—", "—", "—"]);
+  assert.match(juin.dhuhr, /^\d\d:\d\d$/);
+  const f = "dist" + urlVille(MOURMANSK, "fr") + "index.html";
+  if (!existsSync(f)) return assert.fail("construction absente : npm run build");
+  assert.match(readFileSync(f, "utf8"), /le soleil ne se lève pas ou ne se couche pas/);
+});
+
+test("navigateur : Isha apres minuit, apres Isha, passage a l heure d ete, jour polaire", { timeout: 60000 }, async () => {
+  const b = await chromium.launch();
+  try {
+    const page = await b.newPage();
+    const carte = async () => ({ nom: await page.locator("#prochaine-nom").textContent(), h: await page.locator("#prochaine-heure").textContent(), dans: dansMin(await page.locator("#prochaine-dans").textContent()) });
+    // Bruxelles (MWL), 21 juin 2027 22:30 : Isha (apres minuit) est la prochaine, pas Fajr.
+    const isha = calculer({ annee: 2027, mois: 6, jour: 21, lat: BRUXELLES.lat, lon: BRUXELLES.lon, tzOffsetHours: 2, methode: "MWL", asr: "STANDARD" }).isha;
+    assert.ok(isha < 60, `isha ${hhmm(isha)} apres minuit`);
+    await page.clock.setFixedTime(new Date("2027-06-21T20:30:00Z"));
+    await page.goto(BASE + urlVille(BRUXELLES, "fr"), { waitUntil: "networkidle" });
+    assert.deepEqual(await carte(), { nom: "Isha", h: hhmm(isha), dans: 90 + isha });
+    // Le 22 a 00:00, Isha de la veille n est pas encore passee.
+    await page.clock.setFixedTime(new Date("2027-06-21T22:00:00Z"));
+    await page.reload({ waitUntil: "networkidle" });
+    assert.deepEqual(await carte(), { nom: "Isha", h: hhmm(isha), dans: isha });
+    // Paris, 1er decembre 2026 20:00 : apres Isha, la carte montre le Fajr du lendemain (heure ET delai).
+    const fajr2 = calculer({ annee: 2026, mois: 12, jour: 2, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" }).fajr;
+    await page.clock.setFixedTime(new Date("2026-12-01T19:00:00Z"));
+    await page.goto(BASE + urlVille(PARIS, "fr"), { waitUntil: "networkidle" });
+    assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajr2), dans: 4 * 60 + fajr2 });
+    // Paris, 28 mars 2027 01:00 (heure d hiver), bascule a 02:00 : delai en temps reel, pas en heure murale.
+    const fajrE = calculer({ annee: 2027, mois: 3, jour: 28, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 2, methode: "FRANCE", asr: "STANDARD" }).fajr;
+    await page.clock.setFixedTime(new Date("2027-03-28T00:00:00Z"));
+    await page.reload({ waitUntil: "networkidle" });
+    assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajrE), dans: fajrE - 120 });
+    // Mourmansk, 21 juin 2027 : « — » et note visible ; la prochaine priere est une priere definie.
+    await page.clock.setFixedTime(new Date("2027-06-21T06:00:00Z"));
+    await page.goto(BASE + urlVille(MOURMANSK, "fr"), { waitUntil: "networkidle" });
+    assert.equal(await page.locator("[data-p=fajr] time").textContent(), "—");
+    assert.equal(await page.locator("[data-p=isha] time").textContent(), "—");
+    assert.ok(await page.locator("#polaire").isVisible());
+    assert.ok(["Dhuhr", "Asr"].includes(await page.locator("#prochaine-nom").textContent()));
+    await page.goto(BASE + urlVille(PARIS, "fr"), { waitUntil: "networkidle" });
+    assert.equal(await page.locator("#polaire").isVisible(), false);
+  } finally { await b.close(); }
 });
