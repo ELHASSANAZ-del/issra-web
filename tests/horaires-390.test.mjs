@@ -1,4 +1,4 @@
-// Telephone 360/390 px : le tableau du mois montre les 7 colonnes sans defilement horizontal (FR, AR, EN) ; annuel complet a 390.
+// Telephone 360-430 px : le tableau du mois montre ses colonnes (sans « Lever » sous 400 px) sans defilement horizontal (FR, AR, EN) ; annuel complet a 390.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { chromium } from "playwright";
@@ -11,7 +11,7 @@ const CASA = liste.find((v) => v.id === 2553604), PARIS = liste.find((v) => v.id
 test("390 et 360 px : tableau du mois sans colonne hors champ", { timeout: 90000 }, async () => {
   const b = await chromium.launch();
   try {
-    for (const largeur of [360, 390]) {
+    for (const largeur of [360, 390, 412, 430]) {
       const page = await b.newPage({ viewport: { width: largeur, height: 800 } });
       await page.clock.setFixedTime(new Date("2026-12-01T09:00:00Z"));
       for (const [v, l] of [[PARIS, "fr"], [CASA, "ar"], [CASA, "en"]]) {
@@ -27,6 +27,15 @@ test("390 et 360 px : tableau du mois sans colonne hors champ", { timeout: 90000
           const a = await page.locator(".an .defile").evaluate((e) => ({ sw: e.scrollWidth, cw: e.clientWidth }));
           assert.ok(a.sw <= a.cw, `annuel ${l} ${largeur} px : ${a.sw} > ${a.cw}`);
         }
+        // Jury W1c 29/11 : corps >= 14 px, en-tetes, jours et mois >= 12 px ; colonne « Lever » retiree sous 400 px seulement.
+        const m = await page.evaluate(() => {
+          const px = (sel) => [...document.querySelectorAll(sel)].filter((e) => e.offsetParent || e.getClientRects().length).map((e) => parseFloat(getComputedStyle(e).fontSize));
+          const vis = (sel) => [...document.querySelectorAll(sel)].map((e) => getComputedStyle(e).display !== "none");
+          return { td: px(".tab td"), thead: px(".tab thead th"), sem: px("#mois-corps .sem"), moisAn: px(".an .mc"), lever: vis(".tab thead th:nth-child(3)") };
+        });
+        assert.ok(m.td.length && Math.min(...m.td) >= 14, `${l} ${largeur} px : heures ${Math.min(...m.td)} px`);
+        assert.ok(Math.min(...m.thead, ...m.sem, ...m.moisAn) >= 12, `${l} ${largeur} px : en-tetes/jours/mois < 12 px`);
+        assert.deepEqual(m.lever, [largeur >= 400, largeur >= 400], `${l} ${largeur} px : colonne Lever`);
         // Jour de semaine empile au-dessus du numero : chaque date sur deux lignes regulieres, heures sur une ligne.
         const h = await page.locator("#mois-corps tr").first().evaluate((tr) => [...tr.children].map((c) => c.getBoundingClientRect().height));
         assert.ok(h.every((x) => x === h[0]), `${l} ${largeur} px : hauteurs de cellules ${h}`);
