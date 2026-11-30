@@ -49,3 +49,42 @@ test("390 et 360 px : tableau du mois sans colonne hors champ", { timeout: 90000
     }
   } finally { await b.close(); }
 });
+
+// Repli des navigateurs sans texte alternatif de contenu genere (Safari < 17.4, Firefox < 128) : la regle @supports
+// (content:"x" / "") est retiree et la regle @supports not activee dans le CSSOM ; le nom complet du mois reste
+// visible, sans abreviation generee (lu une seule fois), >= 12 px et sans defilement de 360 a 430 px.
+test("repli sans texte alternatif : mois complet, lu une fois, sans defilement", { timeout: 90000 }, async () => {
+  const b = await chromium.launch();
+  try {
+    for (const largeur of [360, 390, 430]) {
+      const page = await b.newPage({ viewport: { width: largeur, height: 800 } });
+      for (const [v, l] of [[PARIS, "fr"], [CASA, "ar"], [CASA, "en"]]) {
+        await page.goto(BASE + urlVille(v, l), { waitUntil: "networkidle" });
+        const regles = await page.evaluate(() => {
+          let oui = 0, non = 0;
+          for (const f of document.styleSheets) {
+            const r = [...f.cssRules];
+            for (let i = r.length - 1; i >= 0; i--) {
+              if (!(r[i] instanceof CSSSupportsRule) || !r[i].conditionText.includes("content")) continue;
+              const nie = r[i].conditionText.trim().startsWith("not"), dedans = [...r[i].cssRules].map((x) => x.cssText);
+              f.deleteRule(i);
+              if (nie) { non++; dedans.forEach((t) => f.insertRule(t, f.cssRules.length)); } else oui++;
+            }
+          }
+          return { oui, non };
+        });
+        assert.deepEqual(regles, { oui: 1, non: 1 }, "regles @supports du mois abrege");
+        const m = await page.evaluate(() => {
+          const ths = [...document.querySelectorAll(".an tbody th")], d = document.querySelector(".an .defile");
+          return { n: ths.length, gen: ths.filter((t) => getComputedStyle(t, "::before").content !== "none").length,
+            visibles: ths.filter((t) => t.querySelector(".ml").getBoundingClientRect().width > 1).length,
+            px: Math.min(...ths.map((t) => parseFloat(getComputedStyle(t.querySelector(".ml")).fontSize))), sw: d.scrollWidth, cw: d.clientWidth };
+        });
+        assert.deepEqual([m.n, m.gen, m.visibles], [12, 0, 12], `${l} ${largeur} px : mois complets visibles, aucun genere`);
+        assert.ok(m.px >= 12, `${l} ${largeur} px : mois ${m.px} px`);
+        assert.ok(m.sw <= m.cw, `${l} ${largeur} px : annuel ${m.sw} > ${m.cw}`);
+      }
+      await page.close();
+    }
+  } finally { await b.close(); }
+});

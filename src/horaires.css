@@ -72,3 +72,4 @@ html:not(.js) .sans-js{margin:0;padding:16px 20px}
 /* Mois abrege du tableau annuel (telephone) : contenu genere, muet pour le lecteur d ecran (texte alternatif vide), absent du texte de la page (similarite). */
 /* Seulement si le texte alternatif du contenu genere est pris en charge (sinon le nom complet reste visible et lu une seule fois). */
 @supports (content:"x" / ""){@media (max-width:480px){.an .ml{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.an .tab tbody th::before{content:attr(data-c) / ""}}}
+@supports not (content:"x" / ""){@media (max-width:480px){.an .tab tbody th{font-size:.75rem;white-space:normal;overflow-wrap:anywhere;hyphens:auto}}}
