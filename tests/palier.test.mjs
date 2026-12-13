@@ -25,6 +25,20 @@ test("palier 1 : 10 pays (Laayoune comprise, au Maroc), sous 10 000 pages, sans 
   assert.equal(r.jer, false);
 });
 
+test("palier 2 : palier 1 + GB AE QA KW (Londres comprise), sous 10 000 pages", () => {
+  const r = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", `
+    const m = await import(${JSON.stringify(new URL("../src/lib/villes.mjs", import.meta.url).href)});
+    const { liste, pays } = m.villes();
+    const n = m.LANGUES_H.reduce((t, l) => t + 1 + pays.filter((p) => m.paysPublie(p, l)).length + liste.filter((v) => m.publiee(v, l)).length, 230);
+    const cc = [...new Set(liste.filter((v) => m.publiee(v, "fr")).map((v) => v.pays.cc))].sort();
+    const londres = liste.find((v) => v.id === 2643743);
+    console.log(JSON.stringify({ n, cc, londres: ["fr", "en", "ar"].map((l) => m.publiee(londres, l) && m.urlVille(londres, l)), jer: m.publiee(liste.find((v) => v.id === 281184), "fr") }));`], { env: { ...process.env, ISSRA_PALIER: "2" } }));
+  assert.deepEqual(r.cc, ["AE", "BE", "DZ", "EG", "FR", "GB", "ID", "KW", "MA", "PK", "QA", "SA", "TN", "TR"]);
+  assert.ok(r.n <= 10000, `${r.n} pages`);
+  assert.ok(r.londres.every(Boolean), JSON.stringify(r.londres));
+  assert.equal(r.jer, false);
+});
+
 test("noms publies : apostrophe typographique, aucun numero de chak en toutes lettres (relecteur #5 d3, d4)", () => {
   const r = JSON.parse(execFileSync(process.execPath, ["--input-type=module", "-e", `
     const m = await import(${JSON.stringify(new URL("../src/lib/villes.mjs", import.meta.url).href)});

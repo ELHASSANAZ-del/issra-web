@@ -186,7 +186,11 @@ export function villes() {
 
 // Publication par paliers (D20261129071825635 : quota Firebase Spark, <= 10 000 pages par palier, palier suivant
 // seulement apres lecture du transfert servi). ISSRA_PALIER=tout : construction complete pour les tests, jamais archivee.
-export const PALIERS = { 1: ["MA", "FR", "BE", "SA", "EG", "DZ", "TN", "TR", "ID", "PK"] };
+const PALIER_1 = ["MA", "FR", "BE", "SA", "EG", "DZ", "TN", "TR", "ID", "PK"];
+// Palier 2 (plan de vente valide par Billal 13/12, point 9 : pages par ville ; marches pub GB AE) : palier 1 + Royaume-Uni
+// (Londres, Birmingham...) et Golfe (AE QA KW), < 10 000 pages. Publie seulement apres lecture du transfert servi (Air) :
+// le palier par defaut reste 1 tant que ISSRA_PALIER=2 n est pas pose a la publication.
+export const PALIERS = { 1: PALIER_1, 2: [...PALIER_1, "GB", "AE", "QA", "KW"] };
 export const PALIER_NOM = process.env.ISSRA_PALIER ?? "1";
 if (PALIER_NOM !== "tout" && !PALIERS[PALIER_NOM]) throw new Error(`ISSRA_PALIER inconnu : ${PALIER_NOM}`);
 const PALIER = PALIER_NOM === "tout" ? null : new Set(PALIERS[PALIER_NOM]);
