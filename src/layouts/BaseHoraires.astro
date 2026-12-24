@@ -32,7 +32,7 @@ const coran = { fr: "/issra/fr/coran/", en: "/issra/en/quran/" }[lang];
 <body>
 <a class="saut" href="#contenu">{t.aller}</a>
 <header class="entete"><div class="l">
-  <a class="marque" href={urlRacine(lang)}><img src="/issra/icone-96.png" width="36" height="36" alt="">ISSRA</a>
+  <a class="marque" href={urlRacine(lang)}><img src="/issra/icone-96.png" width="36" height="36" alt="">Issra</a>
   <nav aria-label={t.horaires}>
     {coran && <a href={coran}>{t.coran}</a>}
     <a href={urlRacine(lang)} aria-current="page">{t.horaires}</a>
@@ -47,13 +47,13 @@ const coran = { fr: "/issra/fr/coran/", en: "/issra/en/quran/" }[lang];
   <p>{t.aucunTraceur}</p>
   <p>{t.editeur}</p>
   <nav aria-label={t.sources}>
-    <a href={`/${lang}/apps/issra/`}>ISSRA</a>
+    <a href={`/${lang}/apps/issra/`}>Issra</a>
     <a href={`/${lang}/privacy/`}>{t.confidentialite}</a>
     <a href={`/${lang}/terms/`}>{t.conditions}</a>
     <a href="/">{t.accueilIhy}</a>
   </nav>
 </div></footer>
-<aside class="app" aria-label="ISSRA"><div class="l">
+<aside class="app" aria-label="Issra"><div class="l">
   <img src="/issra/icone-96.png" width="44" height="44" alt="">
   <p><b>{t.appTitre}</b><small>{t.appSous}</small></p>
   <a class="bouton" data-store data-apple={STORE.apple.replace("issra-web", "issra-web-horaires")} href={STORE.play.replace("issra-web", "issra-web-horaires")}>{t.appBouton}</a>

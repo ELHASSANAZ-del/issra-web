@@ -16,7 +16,7 @@ const chiffresAr = (x) => String(x).replace(/\d/g, (d) => "٠١٢٣٤٥٦٧٨٩"
 const alternates = [{ lang: "fr", href: chemin("fr", n, s.slug) }, { lang: "en", href: chemin("en", n, s.slug) }, { lang: "x-default", href: chemin("en", n, s.slug) }];
 const complet = aTrad ? t.titreSourateTr(s) : t.titreSourate(s);
 // Titre <= 65 caracteres (affichage Google) : sans le sens du nom si necessaire.
-const titre = complet.length <= 65 ? complet : `${t.sourate} ${s.latin} (${s.ar}) | ISSRA`;
+const titre = complet.length <= 65 ? complet : `${t.sourate} ${s.latin} (${s.ar}) | Issra`;
 const desc = t.descSourate(s);
 const url = new URL(chemin(lang, n, s.slug), "https://ihyinspiration.net").href;
 const ld = [

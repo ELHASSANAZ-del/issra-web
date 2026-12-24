@@ -27,7 +27,7 @@ const canon = new URL(Astro.url.pathname, Astro.site).href;
 <body>
 <a class="saut" href="#contenu">{t.aller}</a>
 <header class="entete"><div class="l">
-  <a class="marque" href={`/issra/${lang}/${lang === "fr" ? "coran" : "quran"}/`}><img src="/issra/icone-96.png" width="36" height="36" alt="">ISSRA</a>
+  <a class="marque" href={`/issra/${lang}/${lang === "fr" ? "coran" : "quran"}/`}><img src="/issra/icone-96.png" width="36" height="36" alt="">Issra</a>
   <nav aria-label={t.coran}>
     <a href={`/issra/${lang}/${lang === "fr" ? "coran" : "quran"}/`} aria-current={actif === "coran" ? "page" : undefined}>{t.coran}</a>
     <a class="l2" href={alternates.find((a) => a.lang !== lang && a.lang !== "x-default")?.href} hreflang={lang === "fr" ? "en" : "fr"} lang={lang === "fr" ? "en" : "fr"}>{lang === "fr" ? "English" : "Français"}</a>
@@ -42,13 +42,13 @@ const canon = new URL(Astro.url.pathname, Astro.site).href;
   <p>{t.aucunTraceur} {t.horsLigne}</p>
   <p>{t.piedEditeur}</p>
   <nav aria-label={t.piedSources}>
-    <a href={`/${lang}/apps/issra/`}>ISSRA</a>
+    <a href={`/${lang}/apps/issra/`}>Issra</a>
     <a href={`/${lang}/privacy/`}>{t.confidentialite}</a>
     <a href={`/${lang}/terms/`}>{t.conditions}</a>
     <a href="/">{t.accueilIhy}</a>
   </nav>
 </div></footer>
-<aside class="app" aria-label="ISSRA"><div class="l">
+<aside class="app" aria-label="Issra"><div class="l">
   <img src="/issra/icone-96.png" width="44" height="44" alt="">
   <p><b>{t.ecouter}</b><small>{t.ecouterSous}</small></p>
   <a class="bouton" data-store data-apple={STORE.apple} href={STORE.play}>{t.ecouterApp}</a>

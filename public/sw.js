@@ -1,4 +1,4 @@
-// ISSRA web : lecture hors ligne. Pages : reseau d abord, cache en secours (chaque page ouverte reste lisible).
+// Issra web : lecture hors ligne. Pages : reseau d abord, cache en secours (chaque page ouverte reste lisible).
 // Fichiers statiques : cache d abord. Aucun appel hors de ihyinspiration.net.
 const V = "issra-__VERSION__"; // remplace par apres-build.mjs (empreinte des fichiers statiques)
 const PAGES = "issra-pages-1";

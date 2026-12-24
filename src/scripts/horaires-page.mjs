@@ -19,7 +19,8 @@ if (racine && tz) {
   const jour = (y, mo, d) => calculer({ annee: y, mois: mo, jour: d, lat: +lat, lon: +lon, tzOffsetHours: decalageH(tz, y, mo, d), methode: selM.value, asr: selA.value });
   const fmtDate = new Intl.DateTimeFormat(L.locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const fmtHijri = new Intl.DateTimeFormat(L.locale.replace(/-u-.*/, "") + "-u-ca-islamic-umalqura" + (lang === "ar" ? "-nu-latn" : ""), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-  const fmtJour = new Intl.DateTimeFormat(L.locale, { weekday: "short", day: "numeric", timeZone: "UTC" });
+  const fmtSem = new Intl.DateTimeFormat(L.locale, { weekday: "short", timeZone: "UTC" });
+  const fmtNum = new Intl.DateTimeFormat(L.locale, { day: "numeric", timeZone: "UTC" });
   const fmtMois = new Intl.DateTimeFormat(L.locale, { month: "long", year: "numeric", timeZone: "UTC" });
   // Francais : sans l ere « AH » (abreviation anglaise), le nom du mois hegirien suffit.
   const hijri = (d) => (lang === "fr" ? fmtHijri.formatToParts(d).filter((p) => p.type !== "era").map((p) => p.value).join("").trim() : fmtHijri.format(d));
@@ -55,7 +56,8 @@ if (racine && tz) {
     const nom = document.getElementById("prochaine-nom"), txt = suite ? L.prieres[suite.k] : "—";
     if (nom.textContent !== txt) nom.textContent = txt; // annonce vocale seulement quand la priere change
     document.getElementById("prochaine-heure").textContent = suite ? hhmm(((suite.mn % 1440) + 1440) % 1440) : "--:--";
-    document.getElementById("prochaine-dans").textContent = suite ? L.dans + " " + duree(Math.ceil((suite.at - maint) / 6e4)) : "";
+    // Fajr du lendemain apres Isha : « demain » explicite, la ligne date restant celle d aujourd hui.
+    document.getElementById("prochaine-dans").textContent = suite ? (suite.j > 0 ? L.demain + " · " : "") + L.dans + " " + duree(Math.ceil((suite.at - maint) / 6e4)) : "";
     document.getElementById("polaire").hidden = ORDRE.every((k) => ok[k]);
     // Mois en cours, jour courant marque.
     const nb = new Date(Date.UTC(n.annee, n.mois, 0)).getUTCDate(), corps = document.getElementById("mois-corps");
@@ -64,7 +66,9 @@ if (racine && tz) {
     for (let d = 1; d <= nb; d++) {
       const x = jour(n.annee, n.mois, d), xo = def(n.annee, n.mois, d), tr = document.createElement("tr");
       if (d === n.jour) tr.setAttribute("aria-current", "date");
-      const th = document.createElement("th"); th.scope = "row"; th.textContent = fmtJour.format(new Date(Date.UTC(n.annee, n.mois - 1, d))); tr.append(th);
+      // Jour de semaine et numero dans deux spans : en ligne sur grand ecran, empiles sur telephone (colonne etroite).
+      const th = document.createElement("th"), sem = document.createElement("span"), dt = new Date(Date.UTC(n.annee, n.mois - 1, d));
+      th.scope = "row"; sem.className = "sem"; sem.textContent = fmtSem.format(dt); th.append(sem, " " + fmtNum.format(dt)); tr.append(th);
       for (const k of ORDRE) { const td = document.createElement("td"); td.textContent = affiche(x, xo, k); tr.append(td); }
       lignes.push(tr);
     }
