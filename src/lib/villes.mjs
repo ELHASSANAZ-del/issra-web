@@ -28,7 +28,7 @@ export const TERRITOIRES = {
 };
 const VILLE_PAYS = { 281184: "PS" }; // Jerusalem (GeoNames IL) -> Palestine
 
-// Ancien reglage par pays : ne sert plus qu a reperer les doublons (tabMin), pour que les adresses deja en ligne ne bougent pas.
+// Ancien reglage par pays : ne sert plus qu a reperer les doublons des pays deja en ligne (tabMin), pour que les adresses deja en ligne ne bougent pas.
 // Les heures affichees suivent l app 1.9.21 (moteur-app.mjs, reglages par fuseau et par ville).
 const METHODE_PAYS = {
   MA: "MOROCCO", EH: "MOROCCO", FR: "FRANCE",
@@ -85,9 +85,13 @@ export const INVISIBLES = new RegExp("[" + PLAGES.map(([a, b]) => String.fromCha
 let cache;
 // Tableau annuel en minutes (null = « — ») pour comparer deux villes ; ecart = plus grand ecart en minutes.
 const minutes = new Map();
-const tabMin = (v) => minutes.get(v) ?? minutes.set(v, tableau(v, calculer, { methode: methodePays(v.cc), asr: asrPays(v.cc) })
+// Pays deja en ligne : ancien calcul, leurs adresses restent. Autres pays : les heures reellement affichees decident.
+const repere = (v) => (PALIER_1.includes(v.cc) ? tableau(v, calculer, { methode: methodePays(v.cc), asr: asrPays(v.cc) }) : tableauAnnuel(v));
+const tabMin = (v) => minutes.get(v) ?? minutes.set(v, repere(v)
   .flatMap((r) => Object.entries(r).filter(([k]) => k !== "mois").map(([, x]) => (x === "—" ? null : +x.slice(0, 2) * 60 + +x.slice(3))))).get(v);
 const ecartMin = (a, b) => { const A = tabMin(a), B = tabMin(b); let e = 0; for (let i = 0; i < A.length; i++) e = Math.max(e, (A[i] === null) !== (B[i] === null) ? Infinity : A[i] === null ? 0 : Math.abs(A[i] - B[i])); return e; };
+// Une seule heure de l annee differe, d une minute au plus : pages jumelles. Pays pas encore en ligne seulement.
+const jumelles = (a, b) => !PALIER_1.includes(a.cc) && tabMin(a).filter((x, i) => x !== tabMin(b)[i]).length <= 1;
 export function villes() {
   if (cache) return cache;
   const d = JSON.parse(readFileSync(join(process.cwd(), "data", "villes.json"), "utf8"));
@@ -123,7 +127,7 @@ export function villes() {
       for (const w of proches.get(`${v.cc},${i},${j}`) ?? []) {
         if (w.tz !== v.tz) continue;
         const d = distanceKm(v.lat, v.lon, w.lat, w.lon), e = d < 12 ? ecartMin(w, v) : Infinity;
-        if (e === 0 || (e <= 1 && (d < 2 || (d < 3 && w.pop >= 10 * v.pop)))) { doublon = true; break; }
+        if (e === 0 || (e <= 1 && (jumelles(w, v) || d < 2 || (d < 3 && w.pop >= 10 * v.pop)))) { doublon = true; break; }
       }
     if (doublon) continue;
     garde.push(v); (proches.get(cleP(v)) ?? proches.set(cleP(v), []).get(cleP(v))).push(v);

@@ -78,15 +78,17 @@ test("navigateur : horaires du jour, prochaine priere, reglage garde sans cookie
     await page.goto(BASE + urlVille(CASA, "ar"), { waitUntil: "networkidle" });
     assert.equal(await page.getAttribute("html", "dir"), "rtl");
     assert.match(await page.locator("[data-p=fajr] time").textContent(), /^\d\d:\d\d$/, "chiffres latins");
+    assert.deepEqual(hors, [], "requete hors du site");
     // Maroc et Turquie : le Maghrib affiche porte la marge de l autorite (il etait 5 a 7 min trop tot jusqu au 31/12/2026).
+    // Visiteur neuf : la methode choisie plus haut (MWL) reste gardee, elle fausserait la comparaison.
+    const neuf = await (await b.newContext({ timezoneId: "America/New_York" })).newPage();
     for (const [v, l, h, iso] of [[CASA, "ar", 0, "2026-12-31T09:00:00Z"], [ISTANBUL, "fr", 3, "2026-12-31T09:00:00Z"]]) {
-      await page.clock.setFixedTime(new Date(iso));
-      await page.goto(BASE + urlVille(v, l), { waitUntil: "networkidle" });
+      await neuf.clock.setFixedTime(new Date(iso));
+      await neuf.goto(BASE + urlVille(v, l), { waitUntil: "networkidle" });
       const t = heuresApp(v, { annee: 2026, mois: 12, jour: 31, lat: v.lat, lon: v.lon, tzOffsetHours: h });
-      for (const k of ["fajr", "lever", "dhuhr", "asr", "maghrib", "isha"]) assert.equal(await page.locator(`[data-p=${k}] time`).textContent(), hhmm(t[k]), `${v.id} ${k}`);
+      for (const k of ["fajr", "lever", "dhuhr", "asr", "maghrib", "isha"]) assert.equal(await neuf.locator(`[data-p=${k}] time`).textContent(), hhmm(t[k]), `${v.id} ${k}`);
     }
     assert.equal(hhmm(heuresApp(ISTANBUL, { annee: 2026, mois: 12, jour: 31, lat: ISTANBUL.lat, lon: ISTANBUL.lon, tzOffsetHours: 3 }).maghrib), "17:52");
-    assert.deepEqual(hors, [], "requete hors du site");
   } finally { await b.close(); }
 });
 
