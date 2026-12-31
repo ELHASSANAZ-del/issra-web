@@ -1,6 +1,7 @@
 // Page ville : horaires du jour, prochaine priere, mois en cours. Calcul local (meme moteur que l app), aucun appel reseau.
 // Reglages (methode, Asr) gardes dans localStorage seulement si l utilisateur les change ; aucun cookie.
-import { calculer, definis, hhmm } from "../lib/horaires.mjs";
+import { definis, hhmm } from "../lib/horaires.mjs";
+import { calculerApp } from "../lib/moteur-app.mjs";
 import { decalageH, maintenant, zoneConnue } from "../lib/fuseau.mjs";
 
 const racine = document.querySelector("[data-ville]");
@@ -16,7 +17,8 @@ if (racine && tz) {
   const ecrire = (k, v) => { try { localStorage.setItem("issra-" + k, v); } catch { /* stockage refuse : reglage pour cette visite */ } };
   selM.value = lire("methode", m); selA.value = lire("asr", a);
   if (!selM.value) selM.value = m;
-  const jour = (y, mo, d) => calculer({ annee: y, mois: mo, jour: d, lat: +lat, lon: +lon, tzOffsetHours: decalageH(tz, y, mo, d), methode: selM.value, asr: selA.value });
+  const liste = (s) => (s ? s.split(",").map(Number) : null), habous = liste(racine.dataset.h), relief = liste(racine.dataset.r);
+  const jour = (y, mo, d) => calculerApp({ habous, relief, annee: y, mois: mo, jour: d, lat: +lat, lon: +lon, tzOffsetHours: decalageH(tz, y, mo, d), methode: selM.value, asr: selA.value });
   const fmtDate = new Intl.DateTimeFormat(L.locale, { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const fmtHijri = new Intl.DateTimeFormat(L.locale.replace(/-u-.*/, "") + "-u-ca-islamic-umalqura" + (lang === "ar" ? "-nu-latn" : ""), { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
   const fmtJour = new Intl.DateTimeFormat(L.locale, { weekday: "short", day: "numeric", timeZone: "UTC" });

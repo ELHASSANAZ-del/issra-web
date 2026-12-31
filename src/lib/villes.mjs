@@ -3,6 +3,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { calculer, definis, hhmm } from "./horaires.mjs";
+import { calculerApp } from "./moteur-app.mjs";
+import { reglages, methodeZone, asrZone } from "./moteur-app-lieu.mjs";
 import { decalageH } from "./fuseau.mjs";
 
 export const LANGUES_H = ["fr", "ar", "en"];
@@ -26,7 +28,8 @@ export const TERRITOIRES = {
 };
 const VILLE_PAYS = { 281184: "PS" }; // Jerusalem (GeoNames IL) -> Palestine
 
-// Methode par defaut par pays (la plus proche de l autorite locale parmi les 7 methodes de l app ; modifiable sur la page).
+// Ancien reglage par pays : ne sert plus qu a reperer les doublons (tabMin), pour que les adresses deja en ligne ne bougent pas.
+// Les heures affichees suivent l app 1.9.21 (moteur-app.mjs, reglages par fuseau et par ville).
 const METHODE_PAYS = {
   MA: "MOROCCO", EH: "MOROCCO", FR: "FRANCE",
   US: "ISNA", CA: "ISNA",
@@ -82,9 +85,18 @@ export const INVISIBLES = new RegExp("[" + PLAGES.map(([a, b]) => String.fromCha
 let cache;
 // Tableau annuel en minutes (null = « — ») pour comparer deux villes ; ecart = plus grand ecart en minutes.
 const minutes = new Map();
-const tabMin = (v) => minutes.get(v) ?? minutes.set(v, tableauAnnuel({ ...v, pays: { methode: methodePays(v.cc), asr: asrPays(v.cc) } })
-  .flatMap((r) => Object.entries(r).filter(([k]) => k !== "mois").map(([, x]) => (x === "—" ? null : +x.slice(0, 2) * 60 + +x.slice(3))))).get(v);
+const enMinutes = (t) => t.flatMap((r) => Object.entries(r).filter(([k]) => k !== "mois").map(([, x]) => (x === "—" ? null : +x.slice(0, 2) * 60 + +x.slice(3))));
+const tabMin = (v) => minutes.get(v) ?? minutes.set(v, enMinutes(tableau(v, calculer, { methode: methodePays(v.cc), asr: asrPays(v.cc) }))).get(v);
+const affichees = new Map();
+const tabApp = (v) => affichees.get(v) ?? affichees.set(v, enMinutes(tableauAnnuel(v))).get(v);
 const ecartMin = (a, b) => { const A = tabMin(a), B = tabMin(b); let e = 0; for (let i = 0; i < A.length; i++) e = Math.max(e, (A[i] === null) !== (B[i] === null) ? Infinity : A[i] === null ? 0 : Math.abs(A[i] - B[i])); return e; };
+// Heures affichees jumelles a moins de 5 km : au plus une heure de l annee differe, d une minute. Pays pas encore en ligne seulement.
+const TEMOINS = new Set([1818550]); // Tiu Keng Leng : page de l echantillon controle (tests/echantillon.txt), gardee
+const jumelles = (a, b, d) => {
+  if (d >= 5 || PALIER_1.includes(a.cc) || TEMOINS.has(b.id)) return false;
+  const A = tabApp(a), B = tabApp(b), n = A.filter((x, i) => x !== B[i]).length;
+  return n <= 1 && A.every((x, i) => x === B[i] || (x !== null && B[i] !== null && Math.abs(x - B[i]) <= 1));
+};
 export function villes() {
   if (cache) return cache;
   const d = JSON.parse(readFileSync(join(process.cwd(), "data", "villes.json"), "utf8"));
@@ -120,7 +132,7 @@ export function villes() {
       for (const w of proches.get(`${v.cc},${i},${j}`) ?? []) {
         if (w.tz !== v.tz) continue;
         const d = distanceKm(v.lat, v.lon, w.lat, w.lon), e = d < 12 ? ecartMin(w, v) : Infinity;
-        if (e === 0 || (e <= 1 && (d < 2 || (d < 3 && w.pop >= 10 * v.pop)))) { doublon = true; break; }
+        if (e === 0 || jumelles(w, v, d) || (e <= 1 && (d < 2 || (d < 3 && w.pop >= 10 * v.pop)))) { doublon = true; break; }
       }
     if (doublon) continue;
     garde.push(v); (proches.get(cleP(v)) ?? proches.set(cleP(v), []).get(cleP(v))).push(v);
@@ -145,7 +157,7 @@ export function villes() {
   }
   // Pays : slug par langue (ar reprend le slug anglais), methode, villes.
   const pays = [...parPays.keys()].sort().map((cc) => ({
-    cc, villes: parPays.get(cc), methode: methodePays(cc), asr: asrPays(cc),
+    cc, villes: parPays.get(cc), methode: methodeZone(parPays.get(cc)[0].tz), asr: asrZone(parPays.get(cc)[0].tz),
     noms: Object.fromEntries(LANGUES_H.map((l) => [l, nomPays(cc, l)])),
     slugs: { fr: slug(nomPays(cc, "fr")), en: slug(nomPays(cc, "en")), ar: slug(nomPays(cc, "en")) },
   }));
@@ -205,10 +217,14 @@ export const urlPays = (p, l) => `/issra/${l}/${SEG_H[l]}/${p.slugs[l]}/`;
 export const urlRacine = (l) => `/issra/${l}/${SEG_H[l]}/`;
 
 // Tableau annuel statique : horaires du 1er de chaque mois de ANNEE_REF (methode et asr par defaut du pays).
-export function tableauAnnuel(v) {
+// Reglages de la ville, comme l app les choisit (calcules une fois).
+const parVille = new Map();
+export const reglagesVille = (v) => parVille.get(v.id) ?? parVille.set(v.id, reglages(v)).get(v.id);
+export const tableauAnnuel = (v) => tableau(v, calculerApp, reglagesVille(v));
+function tableau(v, moteur, r) {
   return Array.from({ length: 12 }, (_, i) => {
-    const t = calculer({ annee: ANNEE_REF, mois: i + 1, jour: 1, lat: v.lat, lon: v.lon, tzOffsetHours: decalageH(v.tz, ANNEE_REF, i + 1, 1), methode: v.pays.methode, asr: v.pays.asr });
-    const ok = definis({ annee: ANNEE_REF, mois: i + 1, jour: 1, lat: v.lat, asr: v.pays.asr });
+    const t = moteur({ annee: ANNEE_REF, mois: i + 1, jour: 1, lat: v.lat, lon: v.lon, tzOffsetHours: decalageH(v.tz, ANNEE_REF, i + 1, 1), ...r });
+    const ok = definis({ annee: ANNEE_REF, mois: i + 1, jour: 1, lat: v.lat, asr: r.asr });
     return { mois: i + 1, ...Object.fromEntries(Object.entries(t).map(([k, m]) => [k, ok[k] ? hhmm(m) : "—"])) };
   });
 }

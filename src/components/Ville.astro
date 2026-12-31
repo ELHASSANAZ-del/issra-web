@@ -1,8 +1,8 @@
 ---
 import BaseHoraires from "../layouts/BaseHoraires.astro";
 import { H, PRIERES } from "../i18n-horaires.mjs";
-import { METHODES } from "../lib/horaires.mjs";
-import { LANGUES_H, ANNEE_REF, urlVille, urlPays, urlRacine, qibla, distanceKm, tableauAnnuel, publiee } from "../lib/villes.mjs";
+import { PROPOSEES, METHODES_APP } from "../lib/moteur-app.mjs";
+import { LANGUES_H, ANNEE_REF, urlVille, urlPays, urlRacine, qibla, distanceKm, tableauAnnuel, reglagesVille, publiee } from "../lib/villes.mjs";
 const { lang, v } = Astro.props;
 const t = H[lang];
 const nom = v.noms[lang], pays = v.pays.noms[lang], region = v.region?.[lang];
@@ -11,6 +11,9 @@ const q = qibla(v.lat, v.lon), km = Math.round(distanceKm(v.lat, v.lon, 21.4225,
 const kaaba = km < 10; // a La Mecque, l angle n a pas de sens : la qibla est la Kaaba
 const alternates = [...LANGUES_H.filter((l) => publiee(v, l)).map((l) => ({ lang: l, href: urlVille(v, l) })), { lang: "x-default", href: urlVille(v, "en") }];
 const annuel = tableauAnnuel(v);
+const r = reglagesVille(v);
+// La variante a 16 degres garde le nom de sa methode, comme dans l app.
+const methodes = PROPOSEES.map((k) => (METHODES_APP[r.methode].variante && k === "DIYANET" ? r.methode : k));
 const voisines = v.voisines.filter((w) => publiee(w, lang));
 const moisNom = new Intl.DateTimeFormat(t.locale, { month: "long", timeZone: "UTC" });
 const sous = [region && region !== nom ? region : null, pays].filter(Boolean).join(lang === "ar" ? "، " : ", ");
@@ -25,13 +28,13 @@ const ld = [
   { "@context": "https://schema.org", "@type": "Place", name: nom, address: { "@type": "PostalAddress", addressCountry: v.cc, ...(region ? { addressRegion: region } : {}) }, geo: { "@type": "GeoCoordinates", latitude: v.lat, longitude: v.lon } },
 ];
 ---
-<BaseHoraires lang={lang} titre={t.titreVille(nom, pays, ext)} description={t.descVille(ext ? `${nom} (${ext})` : nom, pays, t.methodes[v.pays.methode], kaaba ? t.kaaba : t.deg(q))} alternates={alternates} jsonld={ld}>
+<BaseHoraires lang={lang} titre={t.titreVille(nom, pays, ext)} description={t.descVille(ext ? `${nom} (${ext})` : nom, pays, t.methodes[r.methode], kaaba ? t.kaaba : t.deg(q))} alternates={alternates} jsonld={ld}>
   <nav class="fil" aria-label={t.fil}><a href={urlRacine(lang)}>{t.horaires}</a><span aria-hidden="true">›</span><a href={urlPays(v.pays, lang)}>{pays}</a></nav>
   <div class="h-tete">
     <h1>{t.h1Ville(nom)}</h1>
     <p>{sous}</p>
   </div>
-  <section class="jour" data-ville data-lat={v.lat} data-lon={v.lon} data-tz={v.tz} data-m={v.pays.methode} data-a={v.pays.asr} data-lang={lang} data-l={JSON.stringify(L)} aria-busy="true" aria-labelledby="t-jour">
+  <section class="jour" data-ville data-lat={v.lat} data-lon={v.lon} data-tz={v.tz} data-m={r.methode} data-a={r.asr} data-h={r.habous?.join()} data-r={r.relief?.join()} data-lang={lang} data-l={JSON.stringify(L)} aria-busy="true" aria-labelledby="t-jour">
     <div class="prochaine">
       <span class="pe">{t.prochaine}</span>
       <b id="prochaine-nom" aria-live="polite">&nbsp;</b>
@@ -45,8 +48,8 @@ const ld = [
     <p class="note polaire" id="polaire" hidden>{t.polaire}</p>
     <p class="note sans-js">{t.sansJs}</p>
     <div class="reglages">
-      <label>{t.methode}<select id="methode">{Object.keys(METHODES).map((k) => <option value={k} selected={k === v.pays.methode}>{t.methodes[k]}</option>)}</select></label>
-      <label>{t.asr}<select id="asr"><option value="STANDARD" selected={v.pays.asr === "STANDARD"}>{t.asrStandard}</option><option value="HANAFI" selected={v.pays.asr === "HANAFI"}>{t.asrHanafi}</option></select></label>
+      <label>{t.methode}<select id="methode">{methodes.map((k) => <option value={k} selected={k === r.methode}>{t.methodes[k]}</option>)}</select></label>
+      <label>{t.asr}<select id="asr"><option value="STANDARD" selected={r.asr === "STANDARD"}>{t.asrStandard}</option><option value="HANAFI" selected={r.asr === "HANAFI"}>{t.asrHanafi}</option></select></label>
     </div>
   </section>
 
@@ -63,15 +66,15 @@ const ld = [
   <section class="bloc" aria-labelledby="t-an">
     <h2 id="t-an">{t.annuel(ANNEE_REF)}</h2>
     <p class="note avec-js">{t.annuelNote}</p>
-    {annuel.some((r) => PRIERES.some((k) => r[k] === "—")) && <p class="note">{t.polaireMois}</p>}
+    {annuel.some((x) => PRIERES.some((k) => x[k] === "—")) && <p class="note">{t.polaireMois}</p>}
     <div class="defile" role="region" tabindex="0" aria-labelledby="t-an"><table class="tab" aria-labelledby="t-an"><thead><tr><th scope="col">{t.mois}</th>{PRIERES.map((k) => <th scope="col">{t.prieres[k]}</th>)}</tr></thead>
-    <tbody>{annuel.map((r) => <tr><th scope="row">{moisNom.format(new Date(Date.UTC(ANNEE_REF, r.mois - 1, 1)))}</th>{PRIERES.map((k) => <td>{r[k]}</td>)}</tr>)}</tbody></table></div>
+    <tbody>{annuel.map((x) => <tr><th scope="row">{moisNom.format(new Date(Date.UTC(ANNEE_REF, x.mois - 1, 1)))}</th>{PRIERES.map((k) => <td>{x[k]}</td>)}</tr>)}</tbody></table></div>
   </section>
 
   <section class="bloc" aria-labelledby="t-infos">
     <h2 id="t-infos">{t.infos}</h2>
     <dl class="infos">
-      <dt>{t.methodeDefaut}</dt><dd>{t.methodes[v.pays.methode]} · {v.pays.asr === "HANAFI" ? t.asrHanafi : t.asrStandard}</dd>
+      <dt>{t.methodeDefaut}</dt><dd>{t.methodes[r.methode]} · {r.asr === "HANAFI" ? t.asrHanafi : t.asrStandard}</dd>
       <dt>{t.coordonnees}</dt><dd dir={lang === "ar" ? undefined : "ltr"}>{coords}</dd>
       <dt>{t.fuseau}</dt><dd dir="ltr">{v.tz}</dd>
     </dl>

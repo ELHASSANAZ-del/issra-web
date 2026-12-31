@@ -4,14 +4,18 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, existsSync } from "node:fs";
 import { chromium } from "playwright";
-import { villes, urlVille, urlPays, LANGUES_H, tableauAnnuel, publiee, paysPublie, INVISIBLES } from "../src/lib/villes.mjs";
-import { calculer, definis, hhmm } from "../src/lib/horaires.mjs";
+import { villes, urlVille, urlPays, LANGUES_H, tableauAnnuel, reglagesVille, publiee, paysPublie, INVISIBLES } from "../src/lib/villes.mjs";
+import { definis, hhmm } from "../src/lib/horaires.mjs";
+import { calculerApp } from "../src/lib/moteur-app.mjs";
 
 const BASE = process.env.ISSRA_URL || "http://localhost:4391";
 const { liste, pays, paysDe } = villes();
 const trouve = (id) => liste.find((v) => v.id === id);
 const PARIS = trouve(2988507), CASA = trouve(2553604), JERUSALEM = trouve(281184), LAAYOUNE = trouve(2462881);
 const BRUXELLES = trouve(2800866), MOURMANSK = trouve(524305), PROTARAS = trouve(18918);
+const ISTANBUL = trouve(745044);
+// Heures attendues : moteur de l app 1.9.21 avec les reglages de la ville (accord ecrit de Billal, 31/12/2026).
+const heuresApp = (v, o) => calculerApp({ ...reglagesVille(v), ...o });
 const chiffres = (s) => (s.match(/\d+/g) ?? []).map(Number);
 const dansMin = (s) => { const c = chiffres(s); return c.length === 2 ? c[0] * 60 + c[1] : c[0]; };
 
@@ -56,7 +60,7 @@ test("navigateur : horaires du jour, prochaine priere, reglage garde sans cookie
     page.on("request", (r) => { if (new URL(r.url()).host !== new URL(BASE).host) hors.push(r.url()); });
     await page.clock.setFixedTime(new Date("2026-12-01T09:00:00Z")); // 10:00 a Paris
     await page.goto(BASE + urlVille(PARIS, "fr"), { waitUntil: "networkidle" });
-    const attendu = calculer({ annee: 2026, mois: 12, jour: 1, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" });
+    const attendu = heuresApp(PARIS, { annee: 2026, mois: 12, jour: 1, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" });
     for (const k of ["fajr", "lever", "dhuhr", "asr", "maghrib", "isha"]) assert.equal(await page.locator(`[data-p=${k}] time`).textContent(), hhmm(attendu[k]), k);
     assert.equal(await page.locator("#prochaine-nom").textContent(), "Dhuhr");
     assert.equal(await page.locator("[data-prochaine]").getAttribute("data-p"), "dhuhr");
@@ -64,7 +68,7 @@ test("navigateur : horaires du jour, prochaine priere, reglage garde sans cookie
     assert.equal(await page.locator("#mois-corps tr[aria-current=date] th").textContent(), "mar. 1");
     assert.equal(await page.evaluate(() => localStorage.length), 0, "rien n est stocke sans action");
     await page.selectOption("#methode", "MWL");
-    const mwl = calculer({ annee: 2026, mois: 12, jour: 1, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "MWL", asr: "STANDARD" });
+    const mwl = heuresApp(PARIS, { annee: 2026, mois: 12, jour: 1, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "MWL", asr: "STANDARD" });
     assert.equal(await page.locator("[data-p=fajr] time").textContent(), hhmm(mwl.fajr));
     assert.notEqual(hhmm(mwl.fajr), hhmm(attendu.fajr));
     await page.reload({ waitUntil: "networkidle" });
@@ -75,6 +79,16 @@ test("navigateur : horaires du jour, prochaine priere, reglage garde sans cookie
     assert.equal(await page.getAttribute("html", "dir"), "rtl");
     assert.match(await page.locator("[data-p=fajr] time").textContent(), /^\d\d:\d\d$/, "chiffres latins");
     assert.deepEqual(hors, [], "requete hors du site");
+    // Maroc et Turquie : le Maghrib affiche porte la marge de l autorite (il etait 5 a 7 min trop tot jusqu au 31/12/2026).
+    // Visiteur neuf : la methode choisie plus haut (MWL) reste gardee, elle fausserait la comparaison.
+    const neuf = await (await b.newContext({ timezoneId: "America/New_York" })).newPage();
+    for (const [v, l, h, iso] of [[CASA, "ar", 0, "2026-12-31T09:00:00Z"], [ISTANBUL, "fr", 3, "2026-12-31T09:00:00Z"]]) {
+      await neuf.clock.setFixedTime(new Date(iso));
+      await neuf.goto(BASE + urlVille(v, l), { waitUntil: "networkidle" });
+      const t = heuresApp(v, { annee: 2026, mois: 12, jour: 31, lat: v.lat, lon: v.lon, tzOffsetHours: h });
+      for (const k of ["fajr", "lever", "dhuhr", "asr", "maghrib", "isha"]) assert.equal(await neuf.locator(`[data-p=${k}] time`).textContent(), hhmm(t[k]), `${v.id} ${k}`);
+    }
+    assert.equal(hhmm(heuresApp(ISTANBUL, { annee: 2026, mois: 12, jour: 31, lat: ISTANBUL.lat, lon: ISTANBUL.lon, tzOffsetHours: 3 }).maghrib), "17:52");
   } finally { await b.close(); }
 });
 
@@ -137,7 +151,7 @@ test("navigateur : Isha apres minuit, apres Isha, passage a l heure d ete, jour 
     const page = await b.newPage();
     const carte = async () => ({ nom: await page.locator("#prochaine-nom").textContent(), h: await page.locator("#prochaine-heure").textContent(), dans: dansMin(await page.locator("#prochaine-dans").textContent()) });
     // Bruxelles (MWL), 21 juin 2027 22:30 : Isha (apres minuit) est la prochaine, pas Fajr.
-    const isha = calculer({ annee: 2027, mois: 6, jour: 21, lat: BRUXELLES.lat, lon: BRUXELLES.lon, tzOffsetHours: 2, methode: "MWL", asr: "STANDARD" }).isha;
+    const isha = heuresApp(BRUXELLES, { annee: 2027, mois: 6, jour: 21, lat: BRUXELLES.lat, lon: BRUXELLES.lon, tzOffsetHours: 2, methode: "MWL", asr: "STANDARD" }).isha;
     assert.ok(isha < 60, `isha ${hhmm(isha)} apres minuit`);
     await page.clock.setFixedTime(new Date("2027-06-21T20:30:00Z"));
     await page.goto(BASE + urlVille(BRUXELLES, "fr"), { waitUntil: "networkidle" });
@@ -147,22 +161,22 @@ test("navigateur : Isha apres minuit, apres Isha, passage a l heure d ete, jour 
     await page.reload({ waitUntil: "networkidle" });
     assert.deepEqual(await carte(), { nom: "Isha", h: hhmm(isha), dans: isha });
     // Paris, 1er decembre 2026 20:00 : apres Isha, la carte montre le Fajr du lendemain (heure ET delai).
-    const fajr2 = calculer({ annee: 2026, mois: 12, jour: 2, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" }).fajr;
+    const fajr2 = heuresApp(PARIS, { annee: 2026, mois: 12, jour: 2, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" }).fajr;
     await page.clock.setFixedTime(new Date("2026-12-01T19:00:00Z"));
     await page.goto(BASE + urlVille(PARIS, "fr"), { waitUntil: "networkidle" });
     assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajr2), dans: 4 * 60 + fajr2 });
     // Paris, 28 mars 2027 01:00 (heure d hiver), bascule a 02:00 : delai en temps reel, pas en heure murale.
-    const fajrE = calculer({ annee: 2027, mois: 3, jour: 28, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 2, methode: "FRANCE", asr: "STANDARD" }).fajr;
+    const fajrE = heuresApp(PARIS, { annee: 2027, mois: 3, jour: 28, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 2, methode: "FRANCE", asr: "STANDARD" }).fajr;
     await page.clock.setFixedTime(new Date("2027-03-28T00:00:00Z"));
     await page.reload({ waitUntil: "networkidle" });
     assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajrE), dans: fajrE - 120 });
     // Paris, 31 octobre 2027 01:00 (heure d ete, retour a l heure d hiver a 03:00) : delai en temps reel.
-    const fajrH = calculer({ annee: 2027, mois: 10, jour: 31, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" }).fajr;
+    const fajrH = heuresApp(PARIS, { annee: 2027, mois: 10, jour: 31, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" }).fajr;
     await page.clock.setFixedTime(new Date("2027-10-30T23:00:00Z"));
     await page.reload({ waitUntil: "networkidle" });
     assert.deepEqual(await carte(), { nom: "Fajr", h: hhmm(fajrH), dans: fajrH });
     // Entre Fajr et le lever du soleil : la prochaine est Dhuhr (le lever n est pas une priere), ligne Dhuhr marquee.
-    const p1 = calculer({ annee: 2026, mois: 12, jour: 1, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" });
+    const p1 = heuresApp(PARIS, { annee: 2026, mois: 12, jour: 1, lat: PARIS.lat, lon: PARIS.lon, tzOffsetHours: 1, methode: "FRANCE", asr: "STANDARD" });
     await page.clock.setFixedTime(new Date(Date.UTC(2026, 11, 1) + (p1.fajr + 5 - 60) * 6e4));
     await page.reload({ waitUntil: "networkidle" });
     assert.ok(p1.fajr + 5 < p1.lever);
